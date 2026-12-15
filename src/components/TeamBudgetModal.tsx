@@ -174,6 +174,9 @@ export const TeamBudgetModal: React.FC<TeamBudgetModalProps> = ({
                   • <strong>領隊救援跳過大扣分：</strong>跳過該題不得分並額外大扣{' '}
                   <strong className="text-rose-700">-{GM_SKIP_PENALTY} 分</strong>（須填寫原因供主辦方審核）。
                 </li>
+                <li>
+                  • <strong>獎項影響：</strong>最終總分將直接影響各組獲得的獎項。
+                </li>
               </ul>
             </div>
           </div>
@@ -186,7 +189,7 @@ export const TeamBudgetModal: React.FC<TeamBudgetModalProps> = ({
                 <span>主辦方審核項目</span>
               </div>
               <span className="inline-flex items-center gap-1 text-[11px] font-bold text-emerald-800 bg-emerald-100 px-2 py-0.5 rounded-full">
-                安全獎勵 +{rewardBreakdown.timeBonus} 分
+                時間安全加分 +{rewardBreakdown.timeBonus} 分
               </span>
             </div>
 

@@ -158,10 +158,10 @@ export const PuzzleBoard: React.FC<PuzzleBoardProps> = ({
           </div>
           <p className="mt-2.5 text-xs text-stone-300 leading-relaxed">
             {activeTeam.gameVictory
-              ? `兩日冒險完成！${activeTeam.id} 隊最終總分 ${rewardBreakdown.totalScore} 分，請向主辦方領取獎勵！`
+              ? `兩日冒險完成！${activeTeam.id} 隊最終總分 ${rewardBreakdown.totalScore} 分（最終分數將影響獎項），請向主辦方結算！`
               : isHiddenUnlocked
                 ? '8 塊 GPS 座標碎片已集齊！請依座標前往並點擊中央「追分車站」完成最終解謎！'
-                : '兩日安全制：第一天 17:30 前準時到家，嚴禁奔跑！提示扣 3 分、跳過大扣 10 分。'}
+                : '兩日安全制：第一天 17:30 前準時到家，嚴禁奔跑！最終分數將影響獎項（提示扣 3 分、跳過大扣 10 分）。'}
           </p>
         </div>
 
