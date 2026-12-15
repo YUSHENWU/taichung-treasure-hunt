@@ -128,7 +128,7 @@ export const VictoryModal: React.FC<VictoryModalProps> = ({
             </span>
           </div>
           <div className="text-xs text-stone-300 mb-2">
-            答題得分：{rewardBreakdown.questionScore} 分 ＋ 時間安全加分：{rewardBreakdown.timeBonus} 分
+            答題得分：{rewardBreakdown.questionScore} 分 ＋ 時間安全加分：{rewardBreakdown.timeBonus} 分 ＋ 追分車票加分：{rewardBreakdown.ticketBonus} 分
           </div>
           <div className="grid grid-cols-2 gap-2 text-[11px] text-stone-300 pt-2 border-t border-stone-700">
             <div>

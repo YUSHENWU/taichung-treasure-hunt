@@ -53,6 +53,7 @@ export const PuzzleBoard: React.FC<PuzzleBoardProps> = ({
     cloudConfig,
     syncStatus,
     setActiveTeamId,
+    finishAdventure,
     getStageSolvedCount,
     isStageCompleted,
     resetGame,
@@ -160,7 +161,7 @@ export const PuzzleBoard: React.FC<PuzzleBoardProps> = ({
             {activeTeam.gameVictory
               ? `兩日冒險完成！${activeTeam.id} 隊最終總分 ${rewardBreakdown.totalScore} 分（最終分數將影響獎項），請向主辦方結算！`
               : isHiddenUnlocked
-                ? '8 塊 GPS 座標碎片已集齊！請依座標前往並點擊中央「追分車站」完成最終解謎！'
+                ? '8 塊 GPS 座標碎片已集齊！可直接依座標前往終點，或挑戰中央「追分車站」加分題！'
                 : '兩日安全制：第一天 17:30 前準時到家，嚴禁奔跑！最終分數將影響獎項（提示扣 3 分、跳過大扣 10 分）。'}
           </p>
         </div>
@@ -175,16 +176,30 @@ export const PuzzleBoard: React.FC<PuzzleBoardProps> = ({
             <div className="text-base font-black tracking-wider text-stone-900 mb-2 font-mono">
               {GAME_CONFIG.finalGpsCoordinates}
             </div>
-            <a
-              href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(
-                GAME_CONFIG.finalGpsCoordinates
-              )}`}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="inline-flex items-center justify-center w-full py-2 rounded-xl bg-stone-900 text-amber-300 text-xs font-black"
-            >
-              開啟 Google 地圖導航前往神秘座標
-            </a>
+            <div className="space-y-2">
+              <a
+                href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(
+                  GAME_CONFIG.finalGpsCoordinates
+                )}`}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center justify-center w-full py-2 rounded-xl bg-stone-900 text-amber-300 text-xs font-black"
+              >
+                開啟 Google 地圖導航前往終點座標
+              </a>
+              {!activeTeam.gameVictory && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    finishAdventure();
+                    onOpenVictory();
+                  }}
+                  className="inline-flex items-center justify-center w-full py-2 rounded-xl bg-emerald-700 text-white text-xs font-black"
+                >
+                  不挑戰加分關，直接結算查看證書
+                </button>
+              )}
+            </div>
           </div>
         )}
 
@@ -309,19 +324,19 @@ export const PuzzleBoard: React.FC<PuzzleBoardProps> = ({
                         <Sparkles className="w-4 h-4" />
                       </div>
                       <span className="text-xs font-black leading-tight">
-                        最終關
+                        加分挑戰
                         <br />
                         {HIDDEN_STAGE.shortTitle}
                       </span>
                       <span className="mt-1 px-1.5 py-0.5 rounded-full bg-stone-900 text-amber-300 text-[10px] font-bold">
-                        {hiddenSolvedCount > 0 ? `${hiddenSolvedCount}/4` : '已解鎖'}
+                        {hiddenSolvedCount > 0 ? `${hiddenSolvedCount}/4` : '可加分'}
                       </span>
                     </>
                   ) : (
                     <>
                       <Lock className="w-6 h-6 text-stone-500 mb-1" />
                       <span className="text-[11px] font-bold leading-tight text-stone-700">
-                        終極秘寶
+                        加分挑戰關
                       </span>
                       <span className="mt-1 text-[10px] font-medium text-stone-500 leading-tight">
                         還差 {8 - collectedPuzzleCount} 塊

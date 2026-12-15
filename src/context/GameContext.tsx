@@ -28,6 +28,7 @@ export const HINT_PENALTY = 3;
 export const GM_SKIP_PENALTY = 10; // 跳過大扣分
 export const DAY1_SAFE_BONUS = 15; // 第一天 17:30 前準時到家／南屯獎勵
 export const DAY2_SAFE_BONUS = 15; // 第二天安全完賽獎勵（避免奔跑）
+export const TICKET_BONUS = 20; // 取得「追分成功」車票額外加分
 
 export type TeamId = 'A' | 'B';
 
@@ -50,6 +51,8 @@ export interface TeamData {
   day1OnTimeConfirmed: boolean;
   /** 主辦方審核：第二天是否無奔跑安全完賽 */
   day2SafeCompleted: boolean;
+  /** 主辦方審核：是否取得「追分成功」紀念車票（加分題） */
+  zhuifenTicketBonusConfirmed: boolean;
 }
 
 export interface GameState {
@@ -75,6 +78,7 @@ function createDefaultTeam(id: TeamId): TeamData {
     gameVictory: false,
     day1OnTimeConfirmed: true,
     day2SafeCompleted: true,
+    zhuifenTicketBonusConfirmed: false,
   };
 }
 
@@ -144,6 +148,7 @@ export interface TeamScoreBreakdown {
   teamBaseScore: number;
   questionScore: number;
   timeBonus: number;
+  ticketBonus: number;
   day1OnTime: boolean;
   totalScore: number;
   hintUsedCount: number;
@@ -179,10 +184,11 @@ export function calculateTeamScore(team: TeamData): TeamScoreBreakdown {
   const day1Bonus = day1OnTime ? DAY1_SAFE_BONUS : 0;
   const day2Bonus = team?.day2SafeCompleted !== false ? DAY2_SAFE_BONUS : 0;
   const timeBonus = day1Bonus + day2Bonus;
+  const ticketBonus = team?.zhuifenTicketBonusConfirmed ? TICKET_BONUS : 0;
 
   const totalScore = Math.max(
     0,
-    Math.round((questionScore + timeBonus) * 10) / 10
+    Math.round((questionScore + timeBonus + ticketBonus) * 10) / 10
   );
 
   const hintUsedCount = Object.values(hintUsedQuestions).filter(Boolean).length;
@@ -192,6 +198,7 @@ export function calculateTeamScore(team: TeamData): TeamScoreBreakdown {
     teamBaseScore,
     questionScore,
     timeBonus,
+    ticketBonus,
     day1OnTime,
     totalScore,
     hintUsedCount,
@@ -218,10 +225,14 @@ interface GameContextValue {
     updates: Partial<
       Pick<
         TeamData,
-        'day1OnTimeConfirmed' | 'day2SafeCompleted' | 'members'
+        | 'day1OnTimeConfirmed'
+        | 'day2SafeCompleted'
+        | 'zhuifenTicketBonusConfirmed'
+        | 'members'
       >
     >
   ) => void;
+  finishAdventure: () => void;
   getStageSolvedCount: (stageId: string) => number;
   getStageScore: (stageId: string) => number;
   getQuestionScore: (questionId: string) => number;
@@ -308,7 +319,10 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({
     updates: Partial<
       Pick<
         TeamData,
-        'day1OnTimeConfirmed' | 'day2SafeCompleted' | 'members'
+        | 'day1OnTimeConfirmed'
+        | 'day2SafeCompleted'
+        | 'zhuifenTicketBonusConfirmed'
+        | 'members'
       >
     >
   ) => {
@@ -321,6 +335,23 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({
           [prev.activeTeamId]: {
             ...current,
             ...updates,
+          },
+        },
+      };
+    });
+  };
+
+  const finishAdventure = () => {
+    setState((prev) => {
+      const current = prev.teams[prev.activeTeamId];
+      return {
+        ...prev,
+        teams: {
+          ...prev.teams,
+          [prev.activeTeamId]: {
+            ...current,
+            gameVictory: true,
+            completedAt: current.completedAt ?? new Date().toISOString(),
           },
         },
       };
@@ -472,6 +503,7 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({
         syncNow,
         setActiveTeamId,
         updateTeamLogistics,
+        finishAdventure,
         getStageSolvedCount,
         getStageScore,
         getQuestionScore,

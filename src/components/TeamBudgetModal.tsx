@@ -7,6 +7,7 @@ import {
   formatMembersSummary,
   GM_SKIP_PENALTY,
   HINT_PENALTY,
+  TICKET_BONUS,
   useGame,
 } from '../context/GameContext';
 import { AGE_GROUP_OPTIONS, type AgeGroup, GAME_CONFIG } from '../data/stages';
@@ -175,6 +176,10 @@ export const TeamBudgetModal: React.FC<TeamBudgetModalProps> = ({
                   <strong className="text-rose-700">-{GM_SKIP_PENALTY} 分</strong>（須填寫原因供主辦方審核）。
                 </li>
                 <li>
+                  • <strong>追分成功車票加分題：</strong>前往第 9 關並取得「追分成功」紀念車票，主辦方確認後額外{' '}
+                  <strong className="text-emerald-800">+{TICKET_BONUS} 分</strong>（自由前往，未前往仍可湊齊終點座標）。
+                </li>
+                <li>
                   • <strong>獎項影響：</strong>最終總分將直接影響各組獲得的獎項。
                 </li>
               </ul>
@@ -189,7 +194,7 @@ export const TeamBudgetModal: React.FC<TeamBudgetModalProps> = ({
                 <span>主辦方審核項目</span>
               </div>
               <span className="inline-flex items-center gap-1 text-[11px] font-bold text-emerald-800 bg-emerald-100 px-2 py-0.5 rounded-full">
-                時間安全加分 +{rewardBreakdown.timeBonus} 分
+                額外加分 +{rewardBreakdown.timeBonus + rewardBreakdown.ticketBonus} 分
               </span>
             </div>
 
@@ -223,8 +228,22 @@ export const TeamBudgetModal: React.FC<TeamBudgetModalProps> = ({
                       : '未達標 (0 分)'}
                   </strong>
                 </div>
+                <div>
+                  • 「追分成功」紀念車票（加分題）：
+                  <strong
+                    className={
+                      activeTeam.zhuifenTicketBonusConfirmed
+                        ? 'text-emerald-700'
+                        : 'text-stone-500'
+                    }
+                  >
+                    {activeTeam.zhuifenTicketBonusConfirmed
+                      ? `已取得 (+${TICKET_BONUS} 分)`
+                      : '未取得 (0 分)'}
+                  </strong>
+                </div>
                 <p className="text-[11px] text-stone-500 pt-1">
-                  （以上時間與其他項目由主辦方統一審核確認）
+                  （以上時間與車票等項目由主辦方統一審核確認）
                 </p>
               </div>
             ) : (
@@ -257,6 +276,21 @@ export const TeamBudgetModal: React.FC<TeamBudgetModalProps> = ({
                   />
                   <span className="text-xs font-bold text-stone-800">
                     第二天無奔跑安全完賽 (+{DAY2_SAFE_BONUS} 分)
+                  </span>
+                </label>
+                <label className="flex items-center gap-2.5 p-2.5 rounded-xl border border-amber-300 bg-amber-50 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={activeTeam.zhuifenTicketBonusConfirmed}
+                    onChange={(e) =>
+                      updateTeamLogistics({
+                        zhuifenTicketBonusConfirmed: e.target.checked,
+                      })
+                    }
+                    className="w-4 h-4 accent-amber-700"
+                  />
+                  <span className="text-xs font-bold text-amber-950">
+                    取得「追分成功」紀念車票 (+{TICKET_BONUS} 分)
                   </span>
                 </label>
               </div>

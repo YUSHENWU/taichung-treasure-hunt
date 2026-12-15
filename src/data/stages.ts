@@ -575,17 +575,17 @@ export const STAGES: Stage[] = [
     id: 'stage-9',
     stageNumber: 9,
     isHidden: true,
-    title: '隱藏最終關：追分車站',
-    shortTitle: '追分車站',
-    puzzlePieceName: '終極秘寶：成功出發記憶',
-    emoji: '🏆',
+    title: '加分挑戰關：追分車站',
+    shortTitle: '追分(加分)',
+    puzzlePieceName: '加分秘寶：追分成功車票',
+    emoji: '🎫',
     accentBg: 'bg-yellow-100',
     accentBorder: 'border-yellow-500',
     accentText: 'text-yellow-950',
     transport: '搭乘台鐵海線或成追線區間車，至「追分車站」下車即達。',
     openingHours: '車站站體與月台全天開放（售票口服務時間依台鐵公告）。',
     introStory:
-      '8 塊台中記憶拼圖終於合而為一！時空羅盤指向台中海線最南端的百年木造車站——「追分車站」。這就是通往終極秘寶的最後一站！',
+      '8 塊拼圖已湊齊終點 GPS 座標！本關為「加分挑戰關」（自由選擇前往）：若時間與體力允許，歡迎搭火車到百年木造「追分車站」解題並買一張「追分成功」紀念車票，可獲得額外加分喔！',
     questions: [
       {
         id: 's9-q1',

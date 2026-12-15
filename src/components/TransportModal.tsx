@@ -100,9 +100,9 @@ export const TransportModal: React.FC<TransportModalProps> = ({
             <div className="rounded-2xl bg-stone-200/80 border-2 border-dashed border-stone-400 p-4 flex items-center gap-3 text-stone-700">
               <Lock className="w-5 h-5 text-stone-500 shrink-0" />
               <div className="text-xs sm:text-sm leading-relaxed">
-                <strong className="text-stone-900">隱藏最終關（終極秘寶）：</strong>
+                <strong className="text-stone-900">加分挑戰關（追分車票）：</strong>
                 <span>
-                  需集齊全部 8 塊記憶拼圖（目前 {collectedPuzzleCount} / 8）後，才會解鎖地點名稱與大眾交通指引！
+                  需集齊全部 8 塊記憶拼圖（目前 {collectedPuzzleCount} / 8）後，才會解鎖地點名稱與大眾交通指引（自由前往加分，不影響湊齊終點座標）！
                 </span>
               </div>
             </div>
