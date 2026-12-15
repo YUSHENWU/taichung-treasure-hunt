@@ -63,8 +63,42 @@ export function isTeamLockedByUrl(): boolean {
   return getInitialTeamFromUrl() !== null;
 }
 
-export interface SyncedTeamPayload extends TeamData {
+export interface TeamLocation {
+  lat: number;
+  lng: number;
+  accuracy?: number;
   updatedAt: string;
+}
+
+export interface SyncedTeamPayload extends TeamData {
+  lastLocation?: TeamLocation;
+  updatedAt: string;
+}
+
+export async function pushTeamLocationToCloud(
+  config: CloudSyncConfig,
+  teamId: TeamId,
+  location: TeamLocation
+): Promise<boolean> {
+  const base = normalizeDbUrl(config.dbUrl);
+  if (!base || !config.roomCode) return false;
+
+  try {
+    const res = await fetch(
+      `${base}/sessions/${encodeURIComponent(config.roomCode)}/teams/${teamId}.json`,
+      {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          lastLocation: location,
+          updatedAt: location.updatedAt,
+        }),
+      }
+    );
+    return res.ok;
+  } catch {
+    return false;
+  }
 }
 
 /**

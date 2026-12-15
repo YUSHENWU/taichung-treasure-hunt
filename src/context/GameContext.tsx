@@ -21,8 +21,10 @@ import {
   loadCloudConfig,
   type OrganizerApprovalsPayload,
   pushOrganizerApprovalToCloud,
+  pushTeamLocationToCloud,
   pushTeamToCloud,
   saveCloudConfig,
+  type TeamLocation,
 } from '../utils/cloudSync';
 
 const STORAGE_KEY = 'taichung_treasure_hunt_v2';
@@ -210,6 +212,12 @@ export function calculateTeamScore(team: TeamData): TeamScoreBreakdown {
 }
 
 export type SyncStatus = 'idle' | 'syncing' | 'synced' | 'error';
+export type LocationStatus =
+  | 'idle'
+  | 'locating'
+  | 'shared'
+  | 'denied'
+  | 'unsupported';
 
 interface GameContextValue {
   state: GameState;
@@ -221,6 +229,9 @@ interface GameContextValue {
   cloudConfig: CloudSyncConfig;
   syncStatus: SyncStatus;
   lastSyncedAt: string | null;
+  locationStatus: LocationStatus;
+  lastSharedLocation: TeamLocation | null;
+  reportCurrentLocation: () => Promise<boolean>;
   updateCloudConfig: (next: CloudSyncConfig) => void;
   syncNow: () => Promise<void>;
   setActiveTeamId: (id: TeamId) => void;
@@ -258,6 +269,9 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({
   const [cloudConfig, setCloudConfig] = useState<CloudSyncConfig>(loadCloudConfig);
   const [syncStatus, setSyncStatus] = useState<SyncStatus>('idle');
   const [lastSyncedAt, setLastSyncedAt] = useState<string | null>(null);
+  const [locationStatus, setLocationStatus] = useState<LocationStatus>('idle');
+  const [lastSharedLocation, setLastSharedLocation] =
+    useState<TeamLocation | null>(null);
 
   useEffect(() => {
     try {
@@ -268,6 +282,55 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({
   }, [state]);
 
   const activeTeam = state.teams[state.activeTeamId];
+
+  const reportCurrentLocation = useCallback(async (): Promise<boolean> => {
+    if (typeof navigator === 'undefined' || !('geolocation' in navigator)) {
+      setLocationStatus('unsupported');
+      return false;
+    }
+
+    setLocationStatus('locating');
+    return new Promise((resolve) => {
+      navigator.geolocation.getCurrentPosition(
+        async (pos) => {
+          const loc: TeamLocation = {
+            lat: Math.round(pos.coords.latitude * 100000) / 100000,
+            lng: Math.round(pos.coords.longitude * 100000) / 100000,
+            accuracy: Math.round(pos.coords.accuracy),
+            updatedAt: new Date().toISOString(),
+          };
+          setLastSharedLocation(loc);
+          setLocationStatus('shared');
+          if (cloudConfig.dbUrl) {
+            await pushTeamLocationToCloud(cloudConfig, activeTeam.id, loc);
+          }
+          resolve(true);
+        },
+        (err) => {
+          if (err.code === err.PERMISSION_DENIED) {
+            setLocationStatus('denied');
+          } else {
+            setLocationStatus('idle');
+          }
+          resolve(false);
+        },
+        {
+          enableHighAccuracy: true,
+          timeout: 8000,
+          maximumAge: 30000,
+        }
+      );
+    });
+  }, [cloudConfig, activeTeam.id]);
+
+  // 若已開啟定位分享，網頁在前景開啟時每 60 秒自動更新一次安全位置
+  useEffect(() => {
+    if (locationStatus !== 'shared' || !cloudConfig.dbUrl) return;
+    const timer = window.setInterval(() => {
+      void reportCurrentLocation();
+    }, 60000);
+    return () => clearInterval(timer);
+  }, [locationStatus, cloudConfig.dbUrl, reportCurrentLocation]);
 
   const syncNow = useCallback(async () => {
     if (!cloudConfig.dbUrl) return;
@@ -541,6 +604,10 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({
       },
     }));
 
+    if (cloudConfig.dbUrl && locationStatus !== 'denied') {
+      void reportCurrentLocation();
+    }
+
     return { stageJustCompleted, gameJustWon };
   };
 
@@ -566,6 +633,9 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({
         cloudConfig,
         syncStatus,
         lastSyncedAt,
+        locationStatus,
+        lastSharedLocation,
+        reportCurrentLocation,
         updateCloudConfig,
         syncNow,
         setActiveTeamId,

@@ -3,6 +3,7 @@ import {
   Check,
   Cloud,
   Copy,
+  MapPin,
   RefreshCw,
   Share2,
   ShieldAlert,
@@ -352,6 +353,47 @@ export const LiveMonitorModal: React.FC<LiveMonitorModalProps> = ({
                             {scoreInfo.hintUsedCount} / {scoreInfo.gmSkipCount}
                           </div>
                         </div>
+                      </div>
+
+                      {/* 該隊最新回報 GPS 位置 */}
+                      <div className="rounded-xl bg-sky-50/80 border border-sky-200 p-3 space-y-1.5">
+                        <div className="flex items-center justify-between text-xs font-black text-sky-950">
+                          <span className="inline-flex items-center gap-1">
+                            <MapPin className="w-3.5 h-3.5 text-sky-700" />
+                            <span>最新安全位置</span>
+                          </span>
+                          {remote.lastLocation?.updatedAt && (
+                            <span className="text-[10px] font-bold text-sky-700">
+                              {new Date(
+                                remote.lastLocation.updatedAt
+                              ).toLocaleTimeString('zh-TW')}
+                            </span>
+                          )}
+                        </div>
+                        {remote.lastLocation &&
+                        typeof remote.lastLocation.lat === 'number' &&
+                        typeof remote.lastLocation.lng === 'number' ? (
+                          <div className="space-y-1.5">
+                            <div className="text-[11px] font-mono text-stone-700">
+                              {remote.lastLocation.lat}, {remote.lastLocation.lng}
+                              {remote.lastLocation.accuracy
+                                ? `（誤差約 ±${remote.lastLocation.accuracy}m）`
+                                : ''}
+                            </div>
+                            <a
+                              href={`https://www.google.com/maps?q=${remote.lastLocation.lat},${remote.lastLocation.lng}`}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="inline-flex items-center justify-center w-full py-1.5 rounded-lg bg-sky-700 text-white text-xs font-black"
+                            >
+                              在 Google 地圖查看 {tid} 隊位置
+                            </a>
+                          </div>
+                        ) : (
+                          <div className="text-[11px] text-stone-500">
+                            尚未收到位置回報（需該隊手機開啟定位權限並點選回報或答題）
+                          </div>
+                        )}
                       </div>
 
                       {/* 主辦方後台審核控制（預設皆為 false，須由主辦方確認後加入） */}

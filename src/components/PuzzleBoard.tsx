@@ -52,6 +52,9 @@ export const PuzzleBoard: React.FC<PuzzleBoardProps> = ({
     isHiddenUnlocked,
     cloudConfig,
     syncStatus,
+    locationStatus,
+    lastSharedLocation,
+    reportCurrentLocation,
     setActiveTeamId,
     finishAdventure,
     getStageSolvedCount,
@@ -272,6 +275,38 @@ export const PuzzleBoard: React.FC<PuzzleBoardProps> = ({
           )}
         </div>
       </div>
+
+      {/* 回報目前安全位置按鈕 */}
+      {cloudConfig.dbUrl && (
+        <button
+          type="button"
+          onClick={() => void reportCurrentLocation()}
+          disabled={locationStatus === 'locating'}
+          className={`w-full mb-4 py-2.5 px-3 rounded-2xl border text-xs font-bold flex items-center justify-center gap-1.5 transition-all ${
+            locationStatus === 'shared'
+              ? 'bg-emerald-50 border-emerald-300 text-emerald-900'
+              : locationStatus === 'denied'
+                ? 'bg-rose-50 border-rose-300 text-rose-800'
+                : 'bg-white border-stone-300 text-stone-800 active:bg-stone-100'
+          }`}
+        >
+          <MapPin className="w-4 h-4 shrink-0" />
+          <span>
+            {locationStatus === 'locating'
+              ? '正在取得 GPS 定位並回報中...'
+              : locationStatus === 'shared' && lastSharedLocation
+                ? `已回報安全位置（${new Date(
+                    lastSharedLocation.updatedAt
+                  ).toLocaleTimeString('zh-TW', {
+                    hour: '2-digit',
+                    minute: '2-digit',
+                  })}）・點擊更新`
+                : locationStatus === 'denied'
+                  ? '定位權限未開啟（請至瀏覽器允許位置存取）'
+                  : '回報目前安全位置（供主辦方確認安全）'}
+          </span>
+        </button>
+      )}
 
       {/* 2. 互動式 8+1 數位拼圖盤 (3×3 九宮格) */}
       <section aria-label="數位拼圖盤" className="mb-6">
