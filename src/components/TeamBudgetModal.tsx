@@ -1,13 +1,12 @@
 import React from 'react';
-import { Clock, Coins, ShieldCheck, Users, Wallet, X } from 'lucide-react';
+import { Award, ShieldCheck, Users, X } from 'lucide-react';
 import {
-  calculateTeamReward,
+  calculateTeamScore,
   DAY1_SAFE_BONUS,
   DAY2_SAFE_BONUS,
   formatMembersSummary,
   GM_SKIP_PENALTY,
   HINT_PENALTY,
-  TEAM_BASE_EXPENSE_ALLOWANCE,
   useGame,
 } from '../context/GameContext';
 import { AGE_GROUP_OPTIONS, type AgeGroup, GAME_CONFIG } from '../data/stages';
@@ -32,8 +31,8 @@ export const TeamBudgetModal: React.FC<TeamBudgetModalProps> = ({
 
   if (!isOpen) return null;
 
-  const teamA = calculateTeamReward(state.teams.A);
-  const teamB = calculateTeamReward(state.teams.B);
+  const teamA = calculateTeamScore(state.teams.A);
+  const teamB = calculateTeamScore(state.teams.B);
 
   const handleMemberAgeChange = (idx: number, age: AgeGroup) => {
     const nextMembers = [...activeTeam.members];
@@ -52,25 +51,25 @@ export const TeamBudgetModal: React.FC<TeamBudgetModalProps> = ({
         {/* Header */}
         <div className="flex items-center justify-between px-5 py-4 bg-stone-900 text-amber-50">
           <div className="flex items-center gap-2.5">
-            <Wallet className="w-6 h-6 text-amber-400 shrink-0" />
+            <Award className="w-6 h-6 text-amber-400 shrink-0" />
             <h2 id="team-budget-title" className="text-lg font-bold tracking-wide">
               {isTeamLocked
-                ? `${activeTeam.id} 隊計分與獎金明細`
-                : '兩日分組計分與獎金結算'}
+                ? `${activeTeam.id} 隊計分規則與得分`
+                : '計分規則與主辦方審核設定'}
             </h2>
           </div>
           <button
             type="button"
             onClick={onClose}
             className="p-2 rounded-full hover:bg-stone-700"
-            aria-label="關閉結算中心"
+            aria-label="關閉視窗"
           >
             <X className="w-6 h-6" />
           </button>
         </div>
 
         <div className="flex-1 overflow-y-auto p-4 space-y-4">
-          {/* 未鎖定隊伍時（領隊總控模式）才顯示 A / B 兩隊切換與對比 */}
+          {/* 未鎖定隊伍時（主辦方總控模式）才顯示 A / B 兩隊切換 */}
           {!isTeamLocked && (
             <div className="grid grid-cols-2 gap-2.5">
               {(['A', 'B'] as const).map((tid) => {
@@ -97,7 +96,7 @@ export const TeamBudgetModal: React.FC<TeamBudgetModalProps> = ({
                             : 'bg-amber-100 text-amber-900'
                         }`}
                       >
-                        NT${calc.rewardPerPerson}/人
+                        {calc.totalScore} 分
                       </span>
                     </div>
                     <div
@@ -105,7 +104,7 @@ export const TeamBudgetModal: React.FC<TeamBudgetModalProps> = ({
                         isSelected ? 'text-stone-300' : 'text-stone-500'
                       }`}
                     >
-                      總分 {calc.totalScore} 分・共 {t.completedStages.length} 關
+                      已完成 {t.completedStages.length} 關
                     </div>
                   </button>
                 );
@@ -118,7 +117,7 @@ export const TeamBudgetModal: React.FC<TeamBudgetModalProps> = ({
             <div className="flex items-center justify-between gap-2 mb-2">
               <div className="flex items-center gap-2 font-black text-stone-900 text-sm">
                 <Users className="w-4 h-4 text-amber-700" />
-                <span>{activeTeam.id} 隊成員與固定基礎分</span>
+                <span>{activeTeam.id} 隊成員與基礎分</span>
               </div>
               <span className="px-2.5 py-0.5 rounded-full bg-amber-100 text-amber-950 text-xs font-black">
                 每題 {rewardBreakdown.teamBaseScore} 分
@@ -154,65 +153,95 @@ export const TeamBudgetModal: React.FC<TeamBudgetModalProps> = ({
               </div>
             )}
 
-            <div className="bg-amber-50 border border-amber-200 rounded-xl p-2.5 text-[11px] text-amber-950 space-y-1">
-              <div className="font-bold">
-                組別固定計分規則（開局決定，年齡越大基礎分越低）：
-              </div>
-              <div className="text-stone-700">
-                本組每題答對固定得 <strong>{rewardBreakdown.teamBaseScore} 分</strong>
-                ；使用提示扣 <strong>{HINT_PENALTY} 分</strong>；領隊跳過大扣{' '}
-                <strong>{GM_SKIP_PENALTY} 分</strong>。過關保底每人{' '}
-                <strong>NT$ {GAME_CONFIG.minRewardPerPerson}</strong>～上限{' '}
-                <strong>NT$ {GAME_CONFIG.maxRewardPerPerson}</strong>。
-              </div>
+            {/* 加分與扣分規則說明 */}
+            <div className="bg-amber-50 border border-amber-200 rounded-xl p-3 text-xs text-amber-950 space-y-1.5">
+              <div className="font-black text-amber-900">加分與扣分規則說明：</div>
+              <ul className="space-y-1 text-stone-700 leading-relaxed">
+                <li>
+                  • <strong>答對加分：</strong>依組別開局年齡結構固定，本組每題答對得{' '}
+                  <strong className="text-emerald-800">+{rewardBreakdown.teamBaseScore} 分</strong>（年齡越大基礎分越低）。
+                </li>
+                <li>
+                  • <strong>時間安全加分：</strong>第一天於 {GAME_CONFIG.day1Curfew} 前準時到家{' '}
+                  <strong className="text-emerald-800">+{DAY1_SAFE_BONUS} 分</strong>；第二天無奔跑安全完賽{' '}
+                  <strong className="text-emerald-800">+{DAY2_SAFE_BONUS} 分</strong>。
+                </li>
+                <li>
+                  • <strong>使用提示扣分：</strong>每使用一次提示，該題扣{' '}
+                  <strong className="text-rose-700">-{HINT_PENALTY} 分</strong>。
+                </li>
+                <li>
+                  • <strong>領隊救援跳過大扣分：</strong>跳過該題不得分並額外大扣{' '}
+                  <strong className="text-rose-700">-{GM_SKIP_PENALTY} 分</strong>（須填寫原因供主辦方審核）。
+                </li>
+              </ul>
             </div>
           </div>
 
-          {/* 兩日安全行程與第一天 17:30 南屯檢核 */}
+          {/* 主辦方審核狀態 */}
           <div className="rounded-2xl bg-white border border-stone-300 p-4">
             <div className="flex items-center justify-between mb-2">
               <div className="flex items-center gap-2 font-black text-stone-900 text-sm">
-                <Clock className="w-4 h-4 text-emerald-700" />
-                <span>兩日安全行程檢核</span>
+                <ShieldCheck className="w-4 h-4 text-emerald-700" />
+                <span>主辦方審核項目</span>
               </div>
               <span className="inline-flex items-center gap-1 text-[11px] font-bold text-emerald-800 bg-emerald-100 px-2 py-0.5 rounded-full">
-                <ShieldCheck className="w-3.5 h-3.5" />
                 安全獎勵 +{rewardBreakdown.timeBonus} 分
               </span>
             </div>
-            <p className="text-[11px] text-stone-600 mb-3 leading-relaxed">
-              以兩天從容探索為主（避免奔跑發生危險）。規定{' '}
-              <strong className="text-rose-700">
-                第一天需於 {GAME_CONFIG.day1Curfew} 前抵達南屯
-              </strong>{' '}
-              （+{DAY1_SAFE_BONUS} 分），第二天安全完賽再加 +{DAY2_SAFE_BONUS}{' '}
-              分。
-            </p>
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              <div>
-                <label className="block text-[11px] font-bold text-stone-600 mb-1">
-                  第一天抵達南屯時間（17:30 前）
-                </label>
-                <input
-                  type="time"
-                  value={activeTeam.day1NantunArrival}
-                  onChange={(e) =>
-                    updateTeamLogistics({ day1NantunArrival: e.target.value })
-                  }
-                  className={`w-full px-3 py-2 rounded-xl border text-sm font-bold ${
-                    rewardBreakdown.day1OnTime
-                      ? 'border-stone-300'
-                      : 'border-rose-400 bg-rose-50 text-rose-800'
-                  }`}
-                />
-                {!rewardBreakdown.day1OnTime && (
-                  <p className="mt-1 text-[11px] font-bold text-rose-600">
-                    超過 17:30 抵達南屯，安全時間分已酌扣
-                  </p>
-                )}
+
+            {isTeamLocked ? (
+              <div className="space-y-1.5 text-xs text-stone-700">
+                <div>
+                  • 第一天 {GAME_CONFIG.day1Curfew} 前準時到家：
+                  <strong
+                    className={
+                      activeTeam.day1OnTimeConfirmed
+                        ? 'text-emerald-700'
+                        : 'text-rose-700'
+                    }
+                  >
+                    {activeTeam.day1OnTimeConfirmed
+                      ? `已通過 (+${DAY1_SAFE_BONUS} 分)`
+                      : '未達標 (0 分)'}
+                  </strong>
+                </div>
+                <div>
+                  • 第二天安全完賽：
+                  <strong
+                    className={
+                      activeTeam.day2SafeCompleted
+                        ? 'text-emerald-700'
+                        : 'text-rose-700'
+                    }
+                  >
+                    {activeTeam.day2SafeCompleted
+                      ? `已通過 (+${DAY2_SAFE_BONUS} 分)`
+                      : '未達標 (0 分)'}
+                  </strong>
+                </div>
+                <p className="text-[11px] text-stone-500 pt-1">
+                  （以上時間與其他項目由主辦方統一審核確認）
+                </p>
               </div>
-              <div className="flex flex-col justify-end">
-                <label className="flex items-center gap-2 p-2.5 rounded-xl border border-stone-300 bg-stone-50 cursor-pointer">
+            ) : (
+              <div className="space-y-2.5">
+                <label className="flex items-center gap-2.5 p-2.5 rounded-xl border border-stone-300 bg-stone-50 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={activeTeam.day1OnTimeConfirmed}
+                    onChange={(e) =>
+                      updateTeamLogistics({
+                        day1OnTimeConfirmed: e.target.checked,
+                      })
+                    }
+                    className="w-4 h-4 accent-emerald-700"
+                  />
+                  <span className="text-xs font-bold text-stone-800">
+                    第一天 {GAME_CONFIG.day1Curfew} 前準時到家 (+{DAY1_SAFE_BONUS} 分)
+                  </span>
+                </label>
+                <label className="flex items-center gap-2.5 p-2.5 rounded-xl border border-stone-300 bg-stone-50 cursor-pointer">
                   <input
                     type="checkbox"
                     checked={activeTeam.day2SafeCompleted}
@@ -224,102 +253,21 @@ export const TeamBudgetModal: React.FC<TeamBudgetModalProps> = ({
                     className="w-4 h-4 accent-emerald-700"
                   />
                   <span className="text-xs font-bold text-stone-800">
-                    第二天無奔跑安全完賽 (+{DAY2_SAFE_BONUS}分)
+                    第二天無奔跑安全完賽 (+{DAY2_SAFE_BONUS} 分)
                   </span>
                 </label>
               </div>
-            </div>
+            )}
           </div>
 
-          {/* 兩天實際花費經費紀錄（以 2000 元為單位） */}
-          <div className="rounded-2xl bg-white border border-stone-300 p-4">
-            <div className="flex items-center justify-between mb-2">
-              <div className="flex items-center gap-2 font-black text-stone-900 text-sm">
-                <Coins className="w-4 h-4 text-amber-700" />
-                <span>兩日實支經費紀錄（元）</span>
-              </div>
-              <span className="text-xs font-bold text-amber-800 bg-amber-100 px-2 py-0.5 rounded-full">
-                兩天公費單位 NT$ {TEAM_BASE_EXPENSE_ALLOWANCE}
-              </span>
-            </div>
-            <div className="grid grid-cols-3 gap-2">
-              <div>
-                <label className="block text-[11px] font-bold text-stone-600 mb-1">
-                  兩日交通費
-                </label>
-                <input
-                  type="number"
-                  min={0}
-                  value={activeTeam.expenses.transport || ''}
-                  placeholder="0"
-                  onChange={(e) =>
-                    updateTeamLogistics({
-                      expenses: {
-                        ...activeTeam.expenses,
-                        transport: Math.max(0, Number(e.target.value) || 0),
-                      },
-                    })
-                  }
-                  className="w-full px-2.5 py-2 rounded-xl border border-stone-300 text-sm font-bold"
-                />
-              </div>
-              <div>
-                <label className="block text-[11px] font-bold text-stone-600 mb-1">
-                  兩日餐飲費
-                </label>
-                <input
-                  type="number"
-                  min={0}
-                  value={activeTeam.expenses.food || ''}
-                  placeholder="0"
-                  onChange={(e) =>
-                    updateTeamLogistics({
-                      expenses: {
-                        ...activeTeam.expenses,
-                        food: Math.max(0, Number(e.target.value) || 0),
-                      },
-                    })
-                  }
-                  className="w-full px-2.5 py-2 rounded-xl border border-stone-300 text-sm font-bold"
-                />
-              </div>
-              <div>
-                <label className="block text-[11px] font-bold text-stone-600 mb-1">
-                  其他補給
-                </label>
-                <input
-                  type="number"
-                  min={0}
-                  value={activeTeam.expenses.other || ''}
-                  placeholder="0"
-                  onChange={(e) =>
-                    updateTeamLogistics({
-                      expenses: {
-                        ...activeTeam.expenses,
-                        other: Math.max(0, Number(e.target.value) || 0),
-                      },
-                    })
-                  }
-                  className="w-full px-2.5 py-2 rounded-xl border border-stone-300 text-sm font-bold"
-                />
-              </div>
-            </div>
-          </div>
-
-          {/* 即時獎金試算結果 */}
-          <div className="rounded-2xl bg-stone-900 text-amber-50 p-4">
-            <div className="flex items-center justify-between mb-2">
-              <span className="text-xs font-bold text-amber-300">
-                {activeTeam.id} 隊目前結算可用金額
-              </span>
-              <span className="text-xl font-black text-amber-300 tabular-nums">
-                每人 NT$ {rewardBreakdown.rewardPerPerson}
-              </span>
-            </div>
-            <div className="text-xs text-stone-300 flex items-center justify-between pt-2 border-t border-stone-700">
-              <span>全組 4 人合計：NT$ {rewardBreakdown.teamTotalReward}</span>
-              <span>總分：{rewardBreakdown.totalScore} 分</span>
-            </div>
+          {/* 總分顯示 */}
+          <div className="rounded-2xl bg-stone-900 text-amber-50 p-4 flex items-center justify-between">
+            <span className="text-sm font-bold text-amber-300">
+              {activeTeam.id} 隊目前總分
+            </span>
+            <span className="text-2xl font-black text-amber-300 tabular-nums">
+              {rewardBreakdown.totalScore} 分
+            </span>
           </div>
         </div>
 
@@ -329,7 +277,7 @@ export const TeamBudgetModal: React.FC<TeamBudgetModalProps> = ({
             onClick={onClose}
             className="w-full py-3.5 rounded-2xl bg-stone-900 text-white font-bold text-base"
           >
-            完成設定，返回畫面
+            關閉
           </button>
         </div>
       </div>

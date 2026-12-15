@@ -64,15 +64,12 @@ export const GAME_CONFIG = {
   gmPin: '0000',
   finalGpsCoordinates: '24.1419, 120.6465',
   finalDestinationAddress: '408臺中市南屯區同心里五權西路二段245號',
-  minRewardPerPerson: 300,
-  maxRewardPerPerson: 800,
-  twoDayBudgetPerTeam: 2000,
   day1Curfew: '17:30',
   /**
    * 帶隊大人可於出發前在此自訂破關後的實體獎勵或慶功地點訊息
    */
   finalTreasureMessage:
-    '恭喜偵探團完成兩日冒險與所有時空記憶拼圖！終極 GPS 座標（24.1419, 120.6465）已成功解密！請依據各組最終結算的每人可用金額（NT$ 300～800 元），向帶隊大人領取慶功獎勵！',
+    '恭喜偵探團完成兩日冒險與所有時空記憶拼圖！終極 GPS 座標（24.1419, 120.6465）已成功解密！請向主辦方（帶隊大人）結算最終得分並領取慶功獎勵！',
 };
 
 export const STAGES: Stage[] = [

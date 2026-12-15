@@ -4,12 +4,12 @@ import {
   Cloud,
   Copy,
   RefreshCw,
-  ShieldAlert,
   Share2,
+  ShieldAlert,
   Trophy,
   X,
 } from 'lucide-react';
-import { calculateTeamReward, useGame } from '../context/GameContext';
+import { calculateTeamScore, useGame } from '../context/GameContext';
 import { MAIN_STAGES, STAGES } from '../data/stages';
 import {
   buildTeamShareUrl,
@@ -180,10 +180,6 @@ export const LiveMonitorModal: React.FC<LiveMonitorModalProps> = ({
                 {savedNotice ? '已儲存！' : '儲存連線'}
               </button>
             </div>
-
-            <p className="text-[11px] text-stone-500 leading-relaxed">
-              💡 免費取得網址：前往 Firebase Console 建立專案 → Realtime Database → 以「測試模式」啟用，複製網址貼上即可自動即時同步。
-            </p>
           </form>
 
           {/* 2. 分發給兩組手機的專屬連結 */}
@@ -193,7 +189,7 @@ export const LiveMonitorModal: React.FC<LiveMonitorModalProps> = ({
               <span>傳送專屬連結給兩組手機</span>
             </div>
             <p className="text-xs text-amber-900 leading-relaxed">
-              點擊複製連結貼到 LINE 群組，各組用手機打開後會<strong>自動鎖定組別並連線同步</strong>，不需手動輸入設定：
+              點擊複製連結貼到 LINE 群組，各組用手機打開後會<strong>自動鎖定組別並隱藏他隊進度</strong>：
             </p>
             <div className="grid grid-cols-2 gap-2.5">
               {(['A', 'B'] as const).map((tid) => (
@@ -249,8 +245,8 @@ export const LiveMonitorModal: React.FC<LiveMonitorModalProps> = ({
             ) : (
               <div className="space-y-3">
                 {(['A', 'B'] as const).map((tid) => {
-                  const remote = remoteTeams[tid];
-                  if (!remote) {
+                  const remote = remoteTeams?.[tid];
+                  if (!remote || typeof remote !== 'object') {
                     return (
                       <div
                         key={tid}
@@ -264,9 +260,12 @@ export const LiveMonitorModal: React.FC<LiveMonitorModalProps> = ({
                     );
                   }
 
-                  const reward = calculateTeamReward(remote);
+                  const scoreInfo = calculateTeamScore(remote);
+                  const completedStages = Array.isArray(remote.completedStages)
+                    ? remote.completedStages
+                    : [];
                   const mainDone = MAIN_STAGES.filter((s) =>
-                    remote.completedStages?.includes(s.id)
+                    completedStages.includes(s.id)
                   ).length;
                   const solvedTotal = Object.keys(
                     remote.solvedQuestions ?? {}
@@ -274,11 +273,18 @@ export const LiveMonitorModal: React.FC<LiveMonitorModalProps> = ({
                   const skipEntries = STAGES.flatMap((st) =>
                     st.questions
                       .filter((q) => Boolean(remote.gmSkippedQuestions?.[q.id]))
-                      .map((q) => ({
-                        stageTitle: st.shortTitle,
-                        order: q.order,
-                        reason: remote.gmSkippedQuestions[q.id].reason,
-                      }))
+                      .map((q) => {
+                        const rawSkip = remote.gmSkippedQuestions?.[q.id];
+                        const reason =
+                          typeof rawSkip === 'object' && rawSkip !== null
+                            ? rawSkip.reason ?? '領隊跳過'
+                            : '領隊跳過';
+                        return {
+                          stageTitle: st.shortTitle,
+                          order: q.order,
+                          reason,
+                        };
+                      })
                   );
 
                   return (
@@ -292,7 +298,7 @@ export const LiveMonitorModal: React.FC<LiveMonitorModalProps> = ({
                         </span>
                         <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-stone-900 text-amber-300 text-xs font-black">
                           <Trophy className="w-3.5 h-3.5" />
-                          {reward.totalScore} 分・NT${reward.rewardPerPerson}/人
+                          {scoreInfo.totalScore} 分
                         </span>
                       </div>
 
@@ -312,7 +318,7 @@ export const LiveMonitorModal: React.FC<LiveMonitorModalProps> = ({
                         <div className="rounded-xl bg-stone-50 p-2 border border-stone-200">
                           <div className="text-[10px] text-stone-500">提示 / 跳過</div>
                           <div className="font-black text-stone-900">
-                            {reward.hintUsedCount} / {reward.gmSkipCount}
+                            {scoreInfo.hintUsedCount} / {scoreInfo.gmSkipCount}
                           </div>
                         </div>
                       </div>

@@ -116,23 +116,19 @@ export const VictoryModal: React.FC<VictoryModalProps> = ({
           {formatMembersSummary(activeTeam.members)}（共 4 人）
         </p>
 
-        {/* 獎金與計分結算卡 */}
+        {/* 計分結算卡 */}
         <div className="rounded-2xl bg-stone-900 text-amber-50 p-4 mb-4 text-left">
           <div className="flex items-center justify-between mb-1">
             <span className="inline-flex items-center gap-1.5 text-xs font-bold text-amber-300">
               <Trophy className="w-4 h-4" />
-              每人最終可用金額（300～800）
+              最終冒險總分
             </span>
             <span className="text-2xl font-black text-amber-300 tabular-nums">
-              NT$ {rewardBreakdown.rewardPerPerson}
+              {rewardBreakdown.totalScore} 分
             </span>
           </div>
           <div className="text-xs text-stone-300 mb-2">
-            全組 4 人合計可用：
-            <strong className="text-white">
-              NT$ {rewardBreakdown.teamTotalReward}
-            </strong>
-            （總分 {rewardBreakdown.totalScore} 分）
+            答題得分：{rewardBreakdown.questionScore} 分 ＋ 時間安全獎勵：{rewardBreakdown.timeBonus} 分
           </div>
           <div className="grid grid-cols-2 gap-2 text-[11px] text-stone-300 pt-2 border-t border-stone-700">
             <div>
@@ -142,10 +138,10 @@ export const VictoryModal: React.FC<VictoryModalProps> = ({
               跳過：{rewardBreakdown.gmSkipCount} 次（每次 -{GM_SKIP_PENALTY} 分）
             </div>
             <div>
-              Day 1 17:30 南屯：{rewardBreakdown.day1OnTime ? '準時達陣' : '逾時'}
+              Day 1 17:30 到家：{rewardBreakdown.day1OnTime ? '準時達陣' : '未達標'}
             </div>
             <div>
-              兩日實支：NT$ {rewardBreakdown.totalExpense} / {GAME_CONFIG.twoDayBudgetPerTeam}
+              Day 2 安全完賽：{activeTeam.day2SafeCompleted ? '已通過' : '未達標'}
             </div>
           </div>
         </div>

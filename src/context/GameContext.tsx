@@ -9,7 +9,6 @@ import React, {
 import {
   AGE_GROUP_OPTIONS,
   type AgeGroup,
-  GAME_CONFIG,
   HIDDEN_STAGE,
   MAIN_STAGES,
   STAGES,
@@ -27,23 +26,14 @@ const STORAGE_KEY = 'taichung_treasure_hunt_v2';
 
 export const HINT_PENALTY = 3;
 export const GM_SKIP_PENALTY = 10; // 跳過大扣分
-export const DAY1_SAFE_BONUS = 15; // 第一天 17:30 前安全抵達南屯獎勵
-export const DAY2_SAFE_BONUS = 15; // 第二天從容安全完賽獎勵（避免奔跑）
-export const SAFE_TIME_BONUS = DAY1_SAFE_BONUS + DAY2_SAFE_BONUS;
-export const DAY1_CURFEW_MINUTES = 17 * 60 + 30; // 17:30
-export const TEAM_BASE_EXPENSE_ALLOWANCE = 2000; // 兩天每組4人公費基準 2000 元
+export const DAY1_SAFE_BONUS = 15; // 第一天 17:30 前準時到家／南屯獎勵
+export const DAY2_SAFE_BONUS = 15; // 第二天安全完賽獎勵（避免奔跑）
 
 export type TeamId = 'A' | 'B';
 
 export interface GmSkipRecord {
   reason: string;
   timestamp: string;
-}
-
-export interface TeamExpenses {
-  transport: number;
-  food: number;
-  other: number;
 }
 
 export interface TeamData {
@@ -56,9 +46,10 @@ export interface TeamData {
   completedStages: string[];
   gameVictory: boolean;
   completedAt?: string;
-  day1NantunArrival: string; // HH:mm (目標 17:30 前)
+  /** 主辦方審核：第一天是否於 17:30 前準時到家 */
+  day1OnTimeConfirmed: boolean;
+  /** 主辦方審核：第二天是否無奔跑安全完賽 */
   day2SafeCompleted: boolean;
-  expenses: TeamExpenses;
 }
 
 export interface GameState {
@@ -82,13 +73,8 @@ function createDefaultTeam(id: TeamId): TeamData {
     gmSkippedQuestions: {},
     completedStages: [],
     gameVictory: false,
-    day1NantunArrival: '17:00',
+    day1OnTimeConfirmed: true,
     day2SafeCompleted: true,
-    expenses: {
-      transport: 0,
-      food: 0,
-      other: 0,
-    },
   };
 }
 
@@ -145,6 +131,7 @@ export function getTeamBaseQuestionScore(members: AgeGroup[]): number {
 }
 
 export function formatMembersSummary(members: AgeGroup[]): string {
+  if (!Array.isArray(members) || members.length === 0) return '';
   return members
     .map(
       (id) =>
@@ -153,91 +140,53 @@ export function formatMembersSummary(members: AgeGroup[]): string {
     .join('、');
 }
 
-function parseMinutes(hhmm: string): number | null {
-  if (!hhmm || !/^\d{2}:\d{2}$/.test(hhmm)) return null;
-  const [h, m] = hhmm.split(':').map(Number);
-  return h * 60 + m;
-}
-
-export interface TeamRewardBreakdown {
+export interface TeamScoreBreakdown {
   teamBaseScore: number;
   questionScore: number;
   timeBonus: number;
   day1OnTime: boolean;
   totalScore: number;
-  totalExpense: number;
-  rewardPerPerson: number;
-  teamTotalReward: number;
   hintUsedCount: number;
   gmSkipCount: number;
 }
 
-export function calculateTeamReward(team: TeamData): TeamRewardBreakdown {
+export function calculateTeamScore(team: TeamData): TeamScoreBreakdown {
   const members =
-    Array.isArray(team.members) && team.members.length > 0
+    Array.isArray(team?.members) && team.members.length > 0
       ? team.members
-      : getDefaultMembers(team.id);
+      : getDefaultMembers(team?.id === 'B' ? 'B' : 'A');
   const teamBaseScore = getTeamBaseQuestionScore(members);
+
+  const solvedQuestions = team?.solvedQuestions ?? {};
+  const gmSkippedQuestions = team?.gmSkippedQuestions ?? {};
+  const hintUsedQuestions = team?.hintUsedQuestions ?? {};
 
   let questionScore = 0;
   for (const stage of STAGES) {
     for (const q of stage.questions) {
-      if (!team.solvedQuestions[q.id]) continue;
-      if (team.gmSkippedQuestions[q.id]) {
+      if (!solvedQuestions[q.id]) continue;
+      if (gmSkippedQuestions[q.id]) {
         questionScore -= GM_SKIP_PENALTY;
       } else {
-        const penalty = team.hintUsedQuestions[q.id] ? HINT_PENALTY : 0;
+        const penalty = hintUsedQuestions[q.id] ? HINT_PENALTY : 0;
         questionScore += Math.max(1, teamBaseScore - penalty);
       }
     }
   }
   questionScore = Math.round(questionScore * 10) / 10;
 
-  const arrivalMin = parseMinutes(team.day1NantunArrival);
-  let day1Bonus = DAY1_SAFE_BONUS;
-  let day1OnTime = true;
-  if (arrivalMin !== null && arrivalMin > DAY1_CURFEW_MINUTES) {
-    day1OnTime = false;
-    const lateBlocks = Math.ceil((arrivalMin - DAY1_CURFEW_MINUTES) / 15);
-    day1Bonus = Math.max(0, DAY1_SAFE_BONUS - lateBlocks * 3);
-  }
-
-  const day2Bonus = team.day2SafeCompleted ? DAY2_SAFE_BONUS : 0;
+  const day1OnTime = team?.day1OnTimeConfirmed !== false;
+  const day1Bonus = day1OnTime ? DAY1_SAFE_BONUS : 0;
+  const day2Bonus = team?.day2SafeCompleted !== false ? DAY2_SAFE_BONUS : 0;
   const timeBonus = day1Bonus + day2Bonus;
 
   const totalScore = Math.max(
     0,
     Math.round((questionScore + timeBonus) * 10) / 10
   );
-  const totalExpense =
-    (team.expenses.transport || 0) +
-    (team.expenses.food || 0) +
-    (team.expenses.other || 0);
 
-  // 換算每人可用金額：保底 300 元，上限 800 元
-  const scoreRatio = Math.max(0, Math.min(1, totalScore / 430));
-  const overspendPerPerson = Math.max(
-    0,
-    (totalExpense - TEAM_BASE_EXPENSE_ALLOWANCE) / 4
-  );
-  const rawReward =
-    GAME_CONFIG.minRewardPerPerson +
-    scoreRatio *
-      (GAME_CONFIG.maxRewardPerPerson - GAME_CONFIG.minRewardPerPerson) -
-    overspendPerPerson * 0.5;
-
-  const rewardPerPerson = Math.min(
-    GAME_CONFIG.maxRewardPerPerson,
-    Math.max(
-      GAME_CONFIG.minRewardPerPerson,
-      Math.round(rawReward / 10) * 10
-    )
-  );
-
-  const hintUsedCount = Object.values(team.hintUsedQuestions).filter(
-    Boolean
-  ).length;
-  const gmSkipCount = Object.keys(team.gmSkippedQuestions).length;
+  const hintUsedCount = Object.values(hintUsedQuestions).filter(Boolean).length;
+  const gmSkipCount = Object.keys(gmSkippedQuestions).length;
 
   return {
     teamBaseScore,
@@ -245,9 +194,6 @@ export function calculateTeamReward(team: TeamData): TeamRewardBreakdown {
     timeBonus,
     day1OnTime,
     totalScore,
-    totalExpense,
-    rewardPerPerson,
-    teamTotalReward: rewardPerPerson * 4,
     hintUsedCount,
     gmSkipCount,
   };
@@ -259,7 +205,7 @@ interface GameContextValue {
   state: GameState;
   activeTeam: TeamData;
   isTeamLocked: boolean;
-  rewardBreakdown: TeamRewardBreakdown;
+  rewardBreakdown: TeamScoreBreakdown;
   collectedPuzzleCount: number;
   isHiddenUnlocked: boolean;
   cloudConfig: CloudSyncConfig;
@@ -272,7 +218,7 @@ interface GameContextValue {
     updates: Partial<
       Pick<
         TeamData,
-        'day1NantunArrival' | 'day2SafeCompleted' | 'expenses' | 'members'
+        'day1OnTimeConfirmed' | 'day2SafeCompleted' | 'members'
       >
     >
   ) => void;
@@ -339,7 +285,7 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({
   };
 
   const rewardBreakdown = useMemo(
-    () => calculateTeamReward(activeTeam),
+    () => calculateTeamScore(activeTeam),
     [activeTeam]
   );
 
@@ -362,7 +308,7 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({
     updates: Partial<
       Pick<
         TeamData,
-        'day1NantunArrival' | 'day2SafeCompleted' | 'expenses' | 'members'
+        'day1OnTimeConfirmed' | 'day2SafeCompleted' | 'members'
       >
     >
   ) => {

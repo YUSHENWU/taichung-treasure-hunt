@@ -135,7 +135,7 @@ export const PuzzleBoard: React.FC<PuzzleBoardProps> = ({
             <span>{activeTeam.id} 隊探險中</span>
           </span>
           <span className="px-2.5 py-0.5 rounded-full bg-amber-400/20 text-amber-300 border border-amber-400/40 tracking-normal tabular-nums">
-            {rewardBreakdown.totalScore} 分・預估 NT${rewardBreakdown.rewardPerPerson}/人
+            總分 {rewardBreakdown.totalScore} 分
           </span>
         </div>
         <h1 className="text-xl sm:text-2xl font-black leading-snug tracking-tight text-white mb-3">
@@ -158,10 +158,10 @@ export const PuzzleBoard: React.FC<PuzzleBoardProps> = ({
           </div>
           <p className="mt-2.5 text-xs text-stone-300 leading-relaxed">
             {activeTeam.gameVictory
-              ? `兩日冒險完成！${activeTeam.id} 隊每人獲得 NT$ ${rewardBreakdown.rewardPerPerson}（保底 300～上限 800）！`
+              ? `兩日冒險完成！${activeTeam.id} 隊最終總分 ${rewardBreakdown.totalScore} 分，請向主辦方領取獎勵！`
               : isHiddenUnlocked
                 ? '8 塊 GPS 座標碎片已集齊！請依座標前往並點擊中央「追分車站」完成最終解謎！'
-                : '兩日安全制：第一天 17:30 前抵達南屯，嚴禁奔跑！年齡越大分數越低，提示扣 3 分、跳過大扣 10 分。'}
+                : '兩日安全制：第一天 17:30 前準時到家，嚴禁奔跑！提示扣 3 分、跳過大扣 10 分。'}
           </p>
         </div>
 
@@ -401,7 +401,7 @@ export const PuzzleBoard: React.FC<PuzzleBoardProps> = ({
             className="py-3 px-3 rounded-2xl bg-stone-900 text-amber-300 font-bold text-xs sm:text-sm flex items-center justify-center gap-1.5 shadow-xs active:scale-[0.98]"
           >
             <Wallet className="w-4 h-4 shrink-0" />
-            <span>分組計分與獎金</span>
+            <span>計分規則與審核</span>
           </button>
 
           <button
@@ -410,7 +410,7 @@ export const PuzzleBoard: React.FC<PuzzleBoardProps> = ({
             className="py-3 px-3 rounded-2xl bg-white border border-stone-300 text-stone-800 font-bold text-xs sm:text-sm flex items-center justify-center gap-1.5 shadow-xs active:bg-stone-100"
           >
             <Bus className="w-4 h-4 text-amber-700 shrink-0" />
-            <span>交通與餐飲規劃</span>
+            <span>交通規劃總表</span>
           </button>
         </div>
 
