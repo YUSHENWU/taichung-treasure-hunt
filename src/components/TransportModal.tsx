@@ -1,6 +1,7 @@
 import React from 'react';
-import { AlertTriangle, Bus, Clock, X } from 'lucide-react';
-import { STAGES } from '../data/stages';
+import { AlertTriangle, Bus, Clock, Lock, X } from 'lucide-react';
+import { useGame } from '../context/GameContext';
+import { HIDDEN_STAGE, MAIN_STAGES } from '../data/stages';
 
 interface TransportModalProps {
   isOpen: boolean;
@@ -11,7 +12,13 @@ export const TransportModal: React.FC<TransportModalProps> = ({
   isOpen,
   onClose,
 }) => {
+  const { isHiddenUnlocked, collectedPuzzleCount } = useGame();
+
   if (!isOpen) return null;
+
+  const visibleStages = isHiddenUnlocked
+    ? [...MAIN_STAGES, HIDDEN_STAGE]
+    : MAIN_STAGES;
 
   return (
     <div
@@ -54,7 +61,7 @@ export const TransportModal: React.FC<TransportModalProps> = ({
 
         {/* Route List */}
         <div className="flex-1 overflow-y-auto p-4 space-y-3">
-          {STAGES.map((stage) => (
+          {visibleStages.map((stage) => (
             <div
               key={stage.id}
               className="rounded-2xl bg-white border border-stone-300 p-4 shadow-xs"
@@ -88,6 +95,18 @@ export const TransportModal: React.FC<TransportModalProps> = ({
               </div>
             </div>
           ))}
+
+          {!isHiddenUnlocked && (
+            <div className="rounded-2xl bg-stone-200/80 border-2 border-dashed border-stone-400 p-4 flex items-center gap-3 text-stone-700">
+              <Lock className="w-5 h-5 text-stone-500 shrink-0" />
+              <div className="text-xs sm:text-sm leading-relaxed">
+                <strong className="text-stone-900">隱藏最終關（終極秘寶）：</strong>
+                <span>
+                  需集齊全部 8 塊記憶拼圖（目前 {collectedPuzzleCount} / 8）後，才會解鎖地點名稱與大眾交通指引！
+                </span>
+              </div>
+            </div>
+          )}
         </div>
 
         {/* Footer */}
