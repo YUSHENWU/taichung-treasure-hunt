@@ -4,12 +4,13 @@ import {
   calculateTeamReward,
   DAY1_SAFE_BONUS,
   DAY2_SAFE_BONUS,
+  formatMembersSummary,
   GM_SKIP_PENALTY,
   HINT_PENALTY,
   TEAM_BASE_EXPENSE_ALLOWANCE,
   useGame,
 } from '../context/GameContext';
-import { AGE_GROUP_OPTIONS, GAME_CONFIG } from '../data/stages';
+import { AGE_GROUP_OPTIONS, type AgeGroup, GAME_CONFIG } from '../data/stages';
 
 interface TeamBudgetModalProps {
   isOpen: boolean;
@@ -23,6 +24,7 @@ export const TeamBudgetModal: React.FC<TeamBudgetModalProps> = ({
   const {
     state,
     activeTeam,
+    isTeamLocked,
     rewardBreakdown,
     setActiveTeamId,
     updateTeamLogistics,
@@ -32,6 +34,12 @@ export const TeamBudgetModal: React.FC<TeamBudgetModalProps> = ({
 
   const teamA = calculateTeamReward(state.teams.A);
   const teamB = calculateTeamReward(state.teams.B);
+
+  const handleMemberAgeChange = (idx: number, age: AgeGroup) => {
+    const nextMembers = [...activeTeam.members];
+    nextMembers[idx] = age;
+    updateTeamLogistics({ members: nextMembers });
+  };
 
   return (
     <div
@@ -46,7 +54,9 @@ export const TeamBudgetModal: React.FC<TeamBudgetModalProps> = ({
           <div className="flex items-center gap-2.5">
             <Wallet className="w-6 h-6 text-amber-400 shrink-0" />
             <h2 id="team-budget-title" className="text-lg font-bold tracking-wide">
-              兩日分組計分與獎金結算
+              {isTeamLocked
+                ? `${activeTeam.id} 隊計分與獎金明細`
+                : '兩日分組計分與獎金結算'}
             </h2>
           </div>
           <button
@@ -60,73 +70,100 @@ export const TeamBudgetModal: React.FC<TeamBudgetModalProps> = ({
         </div>
 
         <div className="flex-1 overflow-y-auto p-4 space-y-4">
-          {/* 隊伍切換與比較 */}
-          <div className="grid grid-cols-2 gap-2.5">
-            {(['A', 'B'] as const).map((tid) => {
-              const t = state.teams[tid];
-              const calc = tid === 'A' ? teamA : teamB;
-              const isSelected = state.activeTeamId === tid;
-              return (
-                <button
-                  key={tid}
-                  type="button"
-                  onClick={() => setActiveTeamId(tid)}
-                  className={`rounded-2xl p-3 text-left border-2 transition-all ${
-                    isSelected
-                      ? 'bg-stone-900 text-amber-50 border-stone-900 shadow-md'
-                      : 'bg-white text-stone-800 border-stone-300'
-                  }`}
-                >
-                  <div className="flex items-center justify-between mb-1">
-                    <span className="font-black text-sm">{tid} 隊</span>
-                    <span
-                      className={`text-xs font-black px-2 py-0.5 rounded-full ${
-                        isSelected
-                          ? 'bg-amber-400 text-stone-950'
-                          : 'bg-amber-100 text-amber-900'
-                      }`}
-                    >
-                      NT${calc.rewardPerPerson}/人
-                    </span>
-                  </div>
-                  <div
-                    className={`text-[11px] ${
-                      isSelected ? 'text-stone-300' : 'text-stone-500'
+          {/* 未鎖定隊伍時（領隊總控模式）才顯示 A / B 兩隊切換與對比 */}
+          {!isTeamLocked && (
+            <div className="grid grid-cols-2 gap-2.5">
+              {(['A', 'B'] as const).map((tid) => {
+                const t = state.teams[tid];
+                const calc = tid === 'A' ? teamA : teamB;
+                const isSelected = state.activeTeamId === tid;
+                return (
+                  <button
+                    key={tid}
+                    type="button"
+                    onClick={() => setActiveTeamId(tid)}
+                    className={`rounded-2xl p-3 text-left border-2 transition-all ${
+                      isSelected
+                        ? 'bg-stone-900 text-amber-50 border-stone-900 shadow-md'
+                        : 'bg-white text-stone-800 border-stone-300'
                     }`}
                   >
-                    總分 {calc.totalScore} 分・共 {t.completedStages.length} 關
-                  </div>
-                </button>
-              );
-            })}
-          </div>
-
-          {/* 當前隊伍成員配置 */}
-          <div className="rounded-2xl bg-white border border-stone-300 p-4">
-            <div className="flex items-center gap-2 font-black text-stone-900 text-sm mb-1.5">
-              <Users className="w-4 h-4 text-amber-700" />
-              <span>{activeTeam.name} 成員編制</span>
+                    <div className="flex items-center justify-between mb-1">
+                      <span className="font-black text-sm">{tid} 隊</span>
+                      <span
+                        className={`text-xs font-black px-2 py-0.5 rounded-full ${
+                          isSelected
+                            ? 'bg-amber-400 text-stone-950'
+                            : 'bg-amber-100 text-amber-900'
+                        }`}
+                      >
+                        NT${calc.rewardPerPerson}/人
+                      </span>
+                    </div>
+                    <div
+                      className={`text-[11px] ${
+                        isSelected ? 'text-stone-300' : 'text-stone-500'
+                      }`}
+                    >
+                      總分 {calc.totalScore} 分・共 {t.completedStages.length} 關
+                    </div>
+                  </button>
+                );
+              })}
             </div>
-            <p className="text-xs text-stone-700 mb-3">
-              {activeTeam.membersSummary}
-            </p>
-            <div className="bg-amber-50 border border-amber-200 rounded-xl p-2.5 text-[11px] text-amber-950 space-y-1">
-              <div className="font-bold">年齡加權規則（年齡越大分數越低）：</div>
-              <div className="flex flex-wrap gap-1.5">
-                {AGE_GROUP_OPTIONS.map((opt) => (
-                  <span
-                    key={opt.id}
-                    className="px-2 py-0.5 rounded-md bg-white border border-amber-300 font-bold"
-                  >
-                    {opt.shortLabel} {opt.baseScore}分
-                  </span>
+          )}
+
+          {/* 當前隊伍成員配置與固定每題基礎分 */}
+          <div className="rounded-2xl bg-white border border-stone-300 p-4">
+            <div className="flex items-center justify-between gap-2 mb-2">
+              <div className="flex items-center gap-2 font-black text-stone-900 text-sm">
+                <Users className="w-4 h-4 text-amber-700" />
+                <span>{activeTeam.id} 隊成員與固定基礎分</span>
+              </div>
+              <span className="px-2.5 py-0.5 rounded-full bg-amber-100 text-amber-950 text-xs font-black">
+                每題 {rewardBreakdown.teamBaseScore} 分
+              </span>
+            </div>
+
+            {isTeamLocked ? (
+              <p className="text-xs font-bold text-stone-700 mb-3">
+                成員：{formatMembersSummary(activeTeam.members)}（共 4 人）
+              </p>
+            ) : (
+              <div className="grid grid-cols-2 gap-2 mb-3">
+                {activeTeam.members.map((memberAge, idx) => (
+                  <div key={idx}>
+                    <label className="block text-[10px] font-bold text-stone-500 mb-0.5">
+                      隊員 {idx + 1}
+                    </label>
+                    <select
+                      value={memberAge}
+                      onChange={(e) =>
+                        handleMemberAgeChange(idx, e.target.value as AgeGroup)
+                      }
+                      className="w-full px-2.5 py-1.5 rounded-xl border border-stone-300 text-xs font-bold bg-stone-50"
+                    >
+                      {AGE_GROUP_OPTIONS.map((opt) => (
+                        <option key={opt.id} value={opt.id}>
+                          {opt.label} ({opt.baseScore}分)
+                        </option>
+                      ))}
+                    </select>
+                  </div>
                 ))}
               </div>
-              <div className="pt-1 text-stone-700">
-                提示扣 <strong>{HINT_PENALTY} 分</strong>｜跳過大扣{' '}
-                <strong>{GM_SKIP_PENALTY} 分</strong>｜保底每人{' '}
+            )}
+
+            <div className="bg-amber-50 border border-amber-200 rounded-xl p-2.5 text-[11px] text-amber-950 space-y-1">
+              <div className="font-bold">
+                組別固定計分規則（開局決定，年齡越大基礎分越低）：
+              </div>
+              <div className="text-stone-700">
+                本組每題答對固定得 <strong>{rewardBreakdown.teamBaseScore} 分</strong>
+                ；使用提示扣 <strong>{HINT_PENALTY} 分</strong>；領隊跳過大扣{' '}
+                <strong>{GM_SKIP_PENALTY} 分</strong>。過關保底每人{' '}
                 <strong>NT$ {GAME_CONFIG.minRewardPerPerson}</strong>～上限{' '}
-                <strong>NT$ {GAME_CONFIG.maxRewardPerPerson}</strong>
+                <strong>NT$ {GAME_CONFIG.maxRewardPerPerson}</strong>。
               </div>
             </div>
           </div>

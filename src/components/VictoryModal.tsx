@@ -10,6 +10,7 @@ import {
   X,
 } from 'lucide-react';
 import {
+  formatMembersSummary,
   GM_SKIP_PENALTY,
   HINT_PENALTY,
   useGame,
@@ -112,7 +113,7 @@ export const VictoryModal: React.FC<VictoryModalProps> = ({
           台中小小尋寶王
         </h2>
         <p className="text-xs font-medium text-stone-600 mb-4">
-          {activeTeam.membersSummary}
+          {formatMembersSummary(activeTeam.members)}（共 4 人）
         </p>
 
         {/* 獎金與計分結算卡 */}

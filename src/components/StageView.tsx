@@ -15,17 +15,13 @@ import {
   ShieldAlert,
   Sparkles,
   Trophy,
-  UserCheck,
 } from 'lucide-react';
 import {
-  getAgeBaseScore,
   GM_SKIP_PENALTY,
   HINT_PENALTY,
   useGame,
 } from '../context/GameContext';
 import {
-  AGE_GROUP_OPTIONS,
-  type AgeGroup,
   GAME_CONFIG,
   type PlayerRole,
   type Question,
@@ -45,12 +41,6 @@ const ROLE_STYLES: Record<PlayerRole, string> = {
   國中生解碼軍師: 'bg-emerald-100 text-emerald-950 border-emerald-400',
 };
 
-function getDefaultAgeGroup(role: PlayerRole): AgeGroup {
-  if (role === '國中生解碼軍師') return 'junior_high';
-  if (role === '大小孩合作') return 'middle';
-  return 'lower';
-}
-
 export const StageView: React.FC<StageViewProps> = ({
   stage,
   onBack,
@@ -58,6 +48,7 @@ export const StageView: React.FC<StageViewProps> = ({
 }) => {
   const {
     activeTeam,
+    rewardBreakdown,
     getStageSolvedCount,
     getStageScore,
     getQuestionScore,
@@ -72,9 +63,7 @@ export const StageView: React.FC<StageViewProps> = ({
   const stageScore = getStageScore(stage.id);
   const stageCompleted = isStageCompleted(stage.id);
 
-  // Inputs and selected solver age group per question
   const [inputs, setInputs] = useState<Record<string, string>>({});
-  const [selectedAges, setSelectedAges] = useState<Record<string, AgeGroup>>({});
   const [errorQuestionId, setErrorQuestionId] = useState<string | null>(null);
   const [openHints, setOpenHints] = useState<Record<string, boolean>>({});
   const [showStageClearModal, setShowStageClearModal] = useState(false);
@@ -107,9 +96,6 @@ export const StageView: React.FC<StageViewProps> = ({
     });
   };
 
-  const getAgeForQuestion = (q: Question): AgeGroup =>
-    selectedAges[q.id] ?? getDefaultAgeGroup(q.role);
-
   const handleSubmit = (q: Question, e: React.FormEvent) => {
     e.preventDefault();
     const userVal = inputs[q.id] ?? '';
@@ -122,8 +108,7 @@ export const StageView: React.FC<StageViewProps> = ({
     const { stageJustCompleted, gameJustWon } = solveQuestion(
       stage.id,
       q.id,
-      userVal.trim(),
-      getAgeForQuestion(q)
+      userVal.trim()
     );
 
     if (gameJustWon) {
@@ -160,7 +145,6 @@ export const StageView: React.FC<StageViewProps> = ({
       stage.id,
       gmTargetQuestion.id,
       '領隊救援跳過',
-      getAgeForQuestion(gmTargetQuestion),
       trimmedReason
     );
     setGmTargetQuestion(null);
@@ -278,15 +262,9 @@ export const StageView: React.FC<StageViewProps> = ({
           const hintUsed = isHintUsed(q.id);
           const qScore = getQuestionScore(q.id);
           const solvedAnswer = activeTeam.solvedQuestions[q.id];
-          const solvedAgeId = activeTeam.questionSolvers[q.id] ?? 'upper';
-          const solvedAgeLabel =
-            AGE_GROUP_OPTIONS.find((a) => a.id === solvedAgeId)?.shortLabel ??
-            '高年級';
-          const currentAge = getAgeForQuestion(q);
-          const currentBaseScore = getAgeBaseScore(currentAge);
           const expectedScore = Math.max(
             1,
-            currentBaseScore - (hintUsed ? HINT_PENALTY : 0)
+            rewardBreakdown.teamBaseScore - (hintUsed ? HINT_PENALTY : 0)
           );
           const isHintOpen = Boolean(openHints[q.id]);
           const hasError = errorQuestionId === q.id;
@@ -341,7 +319,7 @@ export const StageView: React.FC<StageViewProps> = ({
                     <CheckCircle2 className="w-3.5 h-3.5" />
                     {gmSkipRecord
                       ? `救援跳過・${qScore} 分`
-                      : `+${qScore} 分（${solvedAgeLabel}${hintUsed ? '・提示扣3' : ''}）`}
+                      : `+${qScore} 分${hintUsed ? ' (提示扣3)' : ''}`}
                   </span>
                 ) : (
                   <button
@@ -361,7 +339,7 @@ export const StageView: React.FC<StageViewProps> = ({
                 {q.prompt}
               </h2>
 
-              {/* 已解開：顯示答案、跳過原因與 chainStory；未解開：顯示年齡選擇器、輸入表單與提示 */}
+              {/* 已解開：顯示答案、跳過原因與 chainStory；未解開：顯示輸入表單與提示 */}
               {solved ? (
                 <div className="space-y-3">
                   <div className="flex flex-wrap items-center gap-2">
@@ -394,38 +372,6 @@ export const StageView: React.FC<StageViewProps> = ({
                 </div>
               ) : (
                 <div className="space-y-3">
-                  {/* 主要功臣年齡選擇（年齡越大分數越低） */}
-                  <div className="rounded-2xl bg-stone-50 border border-stone-200 p-2.5">
-                    <div className="flex items-center gap-1.5 text-[11px] font-bold text-stone-600 mb-1.5">
-                      <UserCheck className="w-3.5 h-3.5 text-amber-700" />
-                      <span>本題主要功臣（年齡越大分數越低）：</span>
-                    </div>
-                    <div className="flex flex-wrap gap-1.5">
-                      {AGE_GROUP_OPTIONS.map((opt) => {
-                        const active = currentAge === opt.id;
-                        return (
-                          <button
-                            key={opt.id}
-                            type="button"
-                            onClick={() =>
-                              setSelectedAges((prev) => ({
-                                ...prev,
-                                [q.id]: opt.id,
-                              }))
-                            }
-                            className={`px-2 py-1 rounded-lg text-[11px] font-bold border transition-all ${
-                              active
-                                ? 'bg-stone-900 text-amber-300 border-stone-900'
-                                : 'bg-white text-stone-700 border-stone-300'
-                            }`}
-                          >
-                            {opt.shortLabel} ({opt.baseScore}分)
-                          </button>
-                        );
-                      })}
-                    </div>
-                  </div>
-
                   <form onSubmit={(e) => handleSubmit(q, e)} className="space-y-2.5">
                     <input
                       type="text"
@@ -459,7 +405,7 @@ export const StageView: React.FC<StageViewProps> = ({
                       className="w-full py-3.5 rounded-2xl bg-stone-900 text-amber-300 font-black text-base flex items-center justify-center gap-2 shadow-sm active:scale-[0.98] transition-transform"
                     >
                       <Send className="w-4 h-4" />
-                      <span>送出答案（可獲 {expectedScore} 分）</span>
+                      <span>送出答案（本組可獲 {expectedScore} 分）</span>
                     </button>
                   </form>
 

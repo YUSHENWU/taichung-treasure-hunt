@@ -17,6 +17,7 @@ import {
 import {
   type CloudSyncConfig,
   getInitialTeamFromUrl,
+  isTeamLockedByUrl,
   loadCloudConfig,
   pushTeamToCloud,
   saveCloudConfig,
@@ -48,9 +49,8 @@ export interface TeamExpenses {
 export interface TeamData {
   id: TeamId;
   name: string;
-  membersSummary: string;
+  members: AgeGroup[];
   solvedQuestions: Record<string, string>;
-  questionSolvers: Record<string, AgeGroup>;
   hintUsedQuestions: Record<string, boolean>;
   gmSkippedQuestions: Record<string, GmSkipRecord>;
   completedStages: string[];
@@ -66,16 +66,18 @@ export interface GameState {
   teams: Record<TeamId, TeamData>;
 }
 
+function getDefaultMembers(id: TeamId): AgeGroup[] {
+  return id === 'A'
+    ? ['junior_high', 'upper', 'middle', 'kindergarten']
+    : ['junior_high', 'upper', 'middle', 'lower'];
+}
+
 function createDefaultTeam(id: TeamId): TeamData {
   return {
     id,
     name: id === 'A' ? 'A 隊（小隊長領軍）' : 'B 隊（小隊長領軍）',
-    membersSummary:
-      id === 'A'
-        ? '國中生隊長×1、高年級×1、中年級×1、幼稚園×1（共4人）'
-        : '國中生隊長×1、高年級×1、中年級×1、低年級×1（共4人）',
+    members: getDefaultMembers(id),
     solvedQuestions: {},
-    questionSolvers: {},
     hintUsedQuestions: {},
     gmSkippedQuestions: {},
     completedStages: [],
@@ -108,13 +110,17 @@ function loadInitialState(): GameState {
         : DEFAULT_STATE;
     }
     const parsed = JSON.parse(raw) as Partial<GameState>;
+    const teamA = { ...createDefaultTeam('A'), ...(parsed.teams?.A ?? {}) };
+    const teamB = { ...createDefaultTeam('B'), ...(parsed.teams?.B ?? {}) };
+    if (!Array.isArray(teamA.members) || teamA.members.length === 0) {
+      teamA.members = getDefaultMembers('A');
+    }
+    if (!Array.isArray(teamB.members) || teamB.members.length === 0) {
+      teamB.members = getDefaultMembers('B');
+    }
     return {
-      activeTeamId:
-        urlTeam ?? (parsed.activeTeamId === 'B' ? 'B' : 'A'),
-      teams: {
-        A: { ...createDefaultTeam('A'), ...(parsed.teams?.A ?? {}) },
-        B: { ...createDefaultTeam('B'), ...(parsed.teams?.B ?? {}) },
-      },
+      activeTeamId: urlTeam ?? (parsed.activeTeamId === 'B' ? 'B' : 'A'),
+      teams: { A: teamA, B: teamB },
     };
   } catch {
     return urlTeam
@@ -129,6 +135,24 @@ export function getAgeBaseScore(ageGroup: AgeGroup): number {
   );
 }
 
+/**
+ * 依整組4位成員年齡結構，在遊戲開始時即固定該組每題基礎分數（年齡越大分數越低）
+ */
+export function getTeamBaseQuestionScore(members: AgeGroup[]): number {
+  if (!members || members.length === 0) return 10;
+  const total = members.reduce((sum, age) => sum + getAgeBaseScore(age), 0);
+  return Math.round((total / members.length) * 10) / 10;
+}
+
+export function formatMembersSummary(members: AgeGroup[]): string {
+  return members
+    .map(
+      (id) =>
+        AGE_GROUP_OPTIONS.find((opt) => opt.id === id)?.shortLabel ?? '高年級'
+    )
+    .join('、');
+}
+
 function parseMinutes(hhmm: string): number | null {
   if (!hhmm || !/^\d{2}:\d{2}$/.test(hhmm)) return null;
   const [h, m] = hhmm.split(':').map(Number);
@@ -136,6 +160,7 @@ function parseMinutes(hhmm: string): number | null {
 }
 
 export interface TeamRewardBreakdown {
+  teamBaseScore: number;
   questionScore: number;
   timeBonus: number;
   day1OnTime: boolean;
@@ -148,6 +173,12 @@ export interface TeamRewardBreakdown {
 }
 
 export function calculateTeamReward(team: TeamData): TeamRewardBreakdown {
+  const members =
+    Array.isArray(team.members) && team.members.length > 0
+      ? team.members
+      : getDefaultMembers(team.id);
+  const teamBaseScore = getTeamBaseQuestionScore(members);
+
   let questionScore = 0;
   for (const stage of STAGES) {
     for (const q of stage.questions) {
@@ -155,13 +186,12 @@ export function calculateTeamReward(team: TeamData): TeamRewardBreakdown {
       if (team.gmSkippedQuestions[q.id]) {
         questionScore -= GM_SKIP_PENALTY;
       } else {
-        const ageGroup = team.questionSolvers[q.id] ?? 'upper';
-        const base = getAgeBaseScore(ageGroup);
         const penalty = team.hintUsedQuestions[q.id] ? HINT_PENALTY : 0;
-        questionScore += Math.max(1, base - penalty);
+        questionScore += Math.max(1, teamBaseScore - penalty);
       }
     }
   }
+  questionScore = Math.round(questionScore * 10) / 10;
 
   const arrivalMin = parseMinutes(team.day1NantunArrival);
   let day1Bonus = DAY1_SAFE_BONUS;
@@ -175,7 +205,10 @@ export function calculateTeamReward(team: TeamData): TeamRewardBreakdown {
   const day2Bonus = team.day2SafeCompleted ? DAY2_SAFE_BONUS : 0;
   const timeBonus = day1Bonus + day2Bonus;
 
-  const totalScore = Math.max(0, questionScore + timeBonus);
+  const totalScore = Math.max(
+    0,
+    Math.round((questionScore + timeBonus) * 10) / 10
+  );
   const totalExpense =
     (team.expenses.transport || 0) +
     (team.expenses.food || 0) +
@@ -207,6 +240,7 @@ export function calculateTeamReward(team: TeamData): TeamRewardBreakdown {
   const gmSkipCount = Object.keys(team.gmSkippedQuestions).length;
 
   return {
+    teamBaseScore,
     questionScore,
     timeBonus,
     day1OnTime,
@@ -224,6 +258,7 @@ export type SyncStatus = 'idle' | 'syncing' | 'synced' | 'error';
 interface GameContextValue {
   state: GameState;
   activeTeam: TeamData;
+  isTeamLocked: boolean;
   rewardBreakdown: TeamRewardBreakdown;
   collectedPuzzleCount: number;
   isHiddenUnlocked: boolean;
@@ -235,7 +270,10 @@ interface GameContextValue {
   setActiveTeamId: (id: TeamId) => void;
   updateTeamLogistics: (
     updates: Partial<
-      Pick<TeamData, 'day1NantunArrival' | 'day2SafeCompleted' | 'expenses'>
+      Pick<
+        TeamData,
+        'day1NantunArrival' | 'day2SafeCompleted' | 'expenses' | 'members'
+      >
     >
   ) => void;
   getStageSolvedCount: (stageId: string) => number;
@@ -249,7 +287,6 @@ interface GameContextValue {
     stageId: string,
     questionId: string,
     answer: string,
-    solverAgeGroup: AgeGroup,
     gmSkipReason?: string
   ) => { stageJustCompleted: boolean; gameJustWon: boolean };
   resetGame: () => void;
@@ -261,6 +298,7 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({
   children,
 }) => {
   const [state, setState] = useState<GameState>(loadInitialState);
+  const [isTeamLocked] = useState<boolean>(isTeamLockedByUrl);
   const [cloudConfig, setCloudConfig] = useState<CloudSyncConfig>(loadCloudConfig);
   const [syncStatus, setSyncStatus] = useState<SyncStatus>('idle');
   const [lastSyncedAt, setLastSyncedAt] = useState<string | null>(null);
@@ -316,12 +354,16 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({
   const isHiddenUnlocked = collectedPuzzleCount === MAIN_STAGES.length;
 
   const setActiveTeamId = (id: TeamId) => {
+    if (isTeamLocked) return;
     setState((prev) => ({ ...prev, activeTeamId: id }));
   };
 
   const updateTeamLogistics = (
     updates: Partial<
-      Pick<TeamData, 'day1NantunArrival' | 'day2SafeCompleted' | 'expenses'>
+      Pick<
+        TeamData,
+        'day1NantunArrival' | 'day2SafeCompleted' | 'expenses' | 'members'
+      >
     >
   ) => {
     setState((prev) => {
@@ -342,19 +384,18 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({
   const getQuestionScore = (questionId: string): number => {
     if (!activeTeam.solvedQuestions[questionId]) return 0;
     if (activeTeam.gmSkippedQuestions[questionId]) return -GM_SKIP_PENALTY;
-    const ageGroup = activeTeam.questionSolvers[questionId] ?? 'upper';
-    const base = getAgeBaseScore(ageGroup);
     const penalty = activeTeam.hintUsedQuestions[questionId] ? HINT_PENALTY : 0;
-    return Math.max(1, base - penalty);
+    return Math.max(1, rewardBreakdown.teamBaseScore - penalty);
   };
 
   const getStageScore = (stageId: string): number => {
     const stage = STAGES.find((s) => s.id === stageId);
     if (!stage) return 0;
-    return stage.questions.reduce(
-      (sum, q) => sum + getQuestionScore(q.id),
+    const sum = stage.questions.reduce(
+      (acc, q) => acc + getQuestionScore(q.id),
       0
     );
+    return Math.round(sum * 10) / 10;
   };
 
   const getStageSolvedCount = (stageId: string): number => {
@@ -403,7 +444,6 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({
     stageId: string,
     questionId: string,
     answer: string,
-    solverAgeGroup: AgeGroup,
     gmSkipReason?: string
   ): { stageJustCompleted: boolean; gameJustWon: boolean } => {
     const stage = STAGES.find((s) => s.id === stageId);
@@ -414,10 +454,6 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({
     const nextSolved = {
       ...activeTeam.solvedQuestions,
       [questionId]: answer,
-    };
-    const nextSolvers = {
-      ...activeTeam.questionSolvers,
-      [questionId]: solverAgeGroup,
     };
     const nextGmSkipped = gmSkipReason
       ? {
@@ -451,7 +487,6 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({
         [prev.activeTeamId]: {
           ...prev.teams[prev.activeTeamId],
           solvedQuestions: nextSolved,
-          questionSolvers: nextSolvers,
           gmSkippedQuestions: nextGmSkipped,
           completedStages: nextCompletedStages,
           gameVictory: prev.teams[prev.activeTeamId].gameVictory || gameJustWon,
@@ -480,6 +515,7 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({
       value={{
         state,
         activeTeam,
+        isTeamLocked,
         rewardBreakdown,
         collectedPuzzleCount,
         isHiddenUnlocked,

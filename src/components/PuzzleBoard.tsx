@@ -46,6 +46,7 @@ export const PuzzleBoard: React.FC<PuzzleBoardProps> = ({
   const {
     state,
     activeTeam,
+    isTeamLocked,
     rewardBreakdown,
     collectedPuzzleCount,
     isHiddenUnlocked,
@@ -59,6 +60,9 @@ export const PuzzleBoard: React.FC<PuzzleBoardProps> = ({
 
   const [showResetConfirm, setShowResetConfirm] = useState(false);
   const [lockedNotice, setLockedNotice] = useState(false);
+  const [showMonitorPinModal, setShowMonitorPinModal] = useState(false);
+  const [monitorPinInput, setMonitorPinInput] = useState('');
+  const [monitorPinError, setMonitorPinError] = useState(false);
 
   const hiddenSolvedCount = getStageSolvedCount(HIDDEN_STAGE.id);
   const isHiddenCompleted = isStageCompleted(HIDDEN_STAGE.id);
@@ -78,28 +82,50 @@ export const PuzzleBoard: React.FC<PuzzleBoardProps> = ({
     setShowResetConfirm(false);
   };
 
+  const handleOpenLiveMonitorClick = () => {
+    if (isTeamLocked) {
+      setMonitorPinInput('');
+      setMonitorPinError(false);
+      setShowMonitorPinModal(true);
+    } else {
+      onOpenLiveMonitor();
+    }
+  };
+
+  const handleConfirmMonitorPin = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (monitorPinInput.trim() !== GAME_CONFIG.gmPin) {
+      setMonitorPinError(true);
+      return;
+    }
+    setShowMonitorPinModal(false);
+    onOpenLiveMonitor();
+  };
+
   return (
     <div className="min-h-screen flex flex-col max-w-md mx-auto px-4 pt-4 pb-8">
-      {/* A / B 兩組切換列 */}
-      <div className="grid grid-cols-2 gap-2 mb-3">
-        {(['A', 'B'] as const).map((tid) => {
-          const isSelected = state.activeTeamId === tid;
-          return (
-            <button
-              key={tid}
-              type="button"
-              onClick={() => setActiveTeamId(tid)}
-              className={`py-2.5 px-3 rounded-2xl font-black text-xs sm:text-sm border-2 transition-all ${
-                isSelected
-                  ? 'bg-stone-900 text-amber-300 border-stone-900 shadow-sm'
-                  : 'bg-white text-stone-700 border-stone-300'
-              }`}
-            >
-              {tid} 隊（4 人小組）
-            </button>
-          );
-        })}
-      </div>
+      {/* A / B 兩組切換列（僅領隊未鎖定隊伍時顯示，孩子專屬連結會隱藏） */}
+      {!isTeamLocked && (
+        <div className="grid grid-cols-2 gap-2 mb-3">
+          {(['A', 'B'] as const).map((tid) => {
+            const isSelected = state.activeTeamId === tid;
+            return (
+              <button
+                key={tid}
+                type="button"
+                onClick={() => setActiveTeamId(tid)}
+                className={`py-2.5 px-3 rounded-2xl font-black text-xs sm:text-sm border-2 transition-all ${
+                  isSelected
+                    ? 'bg-stone-900 text-amber-300 border-stone-900 shadow-sm'
+                    : 'bg-white text-stone-700 border-stone-300'
+                }`}
+              >
+                {tid} 隊（4 人小組）
+              </button>
+            );
+          })}
+        </div>
+      )}
 
       {/* 1. 頂部故事橫幅 */}
       <header className="rounded-3xl bg-stone-900 text-amber-50 p-5 shadow-lg border-2 border-stone-800 mb-4">
@@ -390,7 +416,7 @@ export const PuzzleBoard: React.FC<PuzzleBoardProps> = ({
 
         <button
           type="button"
-          onClick={onOpenLiveMonitor}
+          onClick={handleOpenLiveMonitorClick}
           className="w-full py-3 px-3 rounded-2xl bg-sky-50 border-2 border-sky-300 text-sky-950 font-black text-xs sm:text-sm flex items-center justify-center gap-2 shadow-xs active:scale-[0.98]"
         >
           <Cloud className="w-4 h-4 text-sky-700 shrink-0" />
@@ -415,6 +441,58 @@ export const PuzzleBoard: React.FC<PuzzleBoardProps> = ({
           <span>重置 {activeTeam.id} 隊遊戲進度</span>
         </button>
       </footer>
+
+      {/* 領隊監控密碼驗證彈窗 */}
+      {showMonitorPinModal && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-xs"
+          role="dialog"
+          aria-modal="true"
+        >
+          <div className="w-full max-w-sm rounded-3xl bg-white border-2 border-stone-800 p-6 shadow-2xl animate-fade-slide">
+            <h3 className="text-lg font-black text-stone-900 mb-1.5">
+              請輸入領隊密碼
+            </h3>
+            <p className="text-xs text-stone-600 mb-4">
+              為避免看見其他組別的分數與進度，領隊監控面板僅限帶隊大人開啟。
+            </p>
+            <form onSubmit={handleConfirmMonitorPin} className="space-y-3">
+              <input
+                type="password"
+                inputMode="numeric"
+                value={monitorPinInput}
+                onChange={(e) => {
+                  setMonitorPinInput(e.target.value);
+                  setMonitorPinError(false);
+                }}
+                placeholder="輸入領隊密碼（0000）"
+                autoFocus
+                className="w-full px-4 py-2.5 rounded-2xl border-2 border-stone-300 text-center text-lg font-black tracking-widest focus:outline-none focus:border-stone-900"
+              />
+              {monitorPinError && (
+                <p className="text-xs font-bold text-rose-600 text-center">
+                  密碼錯誤，請再試一次
+                </p>
+              )}
+              <div className="grid grid-cols-2 gap-2.5">
+                <button
+                  type="button"
+                  onClick={() => setShowMonitorPinModal(false)}
+                  className="py-3 rounded-2xl bg-stone-100 text-stone-800 font-bold text-sm"
+                >
+                  取消
+                </button>
+                <button
+                  type="submit"
+                  className="py-3 rounded-2xl bg-stone-900 text-amber-300 font-bold text-sm"
+                >
+                  確認開啟
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
 
       {/* 重置進度二次確認彈窗 */}
       {showResetConfirm && (

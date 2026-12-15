@@ -6,6 +6,7 @@ export interface CloudSyncConfig {
 }
 
 const SYNC_CONFIG_KEY = 'taichung_treasure_cloud_config_v1';
+const DEFAULT_DB_URL = 'https://taichungcitytour-71580-default-rtdb.firebaseio.com';
 
 export function normalizeDbUrl(url: string): string {
   return url.trim().replace(/\/+$/, '');
@@ -26,7 +27,9 @@ export function loadCloudConfig(): CloudSyncConfig {
   }
 
   const envDb = import.meta.env.VITE_FIREBASE_DB_URL as string | undefined;
-  const dbUrl = normalizeDbUrl(urlDb ?? saved.dbUrl ?? envDb ?? '');
+  const dbUrl = normalizeDbUrl(
+    urlDb ?? saved.dbUrl ?? envDb ?? DEFAULT_DB_URL
+  );
   const roomCode = (urlRoom ?? saved.roomCode ?? 'TC2026').trim() || 'TC2026';
 
   const config = { dbUrl, roomCode };
@@ -55,6 +58,10 @@ export function getInitialTeamFromUrl(): TeamId | null {
   const team = params.get('team')?.toUpperCase();
   if (team === 'A' || team === 'B') return team;
   return null;
+}
+
+export function isTeamLockedByUrl(): boolean {
+  return getInitialTeamFromUrl() !== null;
 }
 
 export interface SyncedTeamPayload extends TeamData {
