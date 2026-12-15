@@ -1,0 +1,362 @@
+import React, { useCallback, useEffect, useState } from 'react';
+import {
+  Check,
+  Cloud,
+  Copy,
+  RefreshCw,
+  ShieldAlert,
+  Share2,
+  Trophy,
+  X,
+} from 'lucide-react';
+import { calculateTeamReward, useGame } from '../context/GameContext';
+import { MAIN_STAGES, STAGES } from '../data/stages';
+import {
+  buildTeamShareUrl,
+  fetchAllTeamsFromCloud,
+  normalizeDbUrl,
+  type SyncedTeamPayload,
+} from '../utils/cloudSync';
+
+interface LiveMonitorModalProps {
+  isOpen: boolean;
+  onClose: () => void;
+}
+
+export const LiveMonitorModal: React.FC<LiveMonitorModalProps> = ({
+  isOpen,
+  onClose,
+}) => {
+  const { cloudConfig, updateCloudConfig, syncNow } = useGame();
+  const [dbInput, setDbInput] = useState(cloudConfig.dbUrl);
+  const [roomInput, setRoomInput] = useState(cloudConfig.roomCode);
+  const [savedNotice, setSavedNotice] = useState(false);
+  const [copiedTeam, setCopiedTeam] = useState<'A' | 'B' | null>(null);
+  const [isLoading, setIsLoading] = useState(false);
+  const [fetchError, setFetchError] = useState(false);
+  const [remoteTeams, setRemoteTeams] = useState<
+    Partial<Record<'A' | 'B', SyncedTeamPayload>>
+  >({});
+
+  useEffect(() => {
+    setDbInput(cloudConfig.dbUrl);
+    setRoomInput(cloudConfig.roomCode);
+  }, [cloudConfig.dbUrl, cloudConfig.roomCode]);
+
+  const refreshRemote = useCallback(async () => {
+    if (!cloudConfig.dbUrl) return;
+    setIsLoading(true);
+    setFetchError(false);
+    const data = await fetchAllTeamsFromCloud(cloudConfig);
+    setIsLoading(false);
+    if (data === null) {
+      setFetchError(true);
+    } else {
+      setRemoteTeams(data);
+    }
+  }, [cloudConfig]);
+
+  useEffect(() => {
+    if (!isOpen || !cloudConfig.dbUrl) return;
+    void refreshRemote();
+    const timer = window.setInterval(() => {
+      void refreshRemote();
+    }, 10000);
+    return () => clearInterval(timer);
+  }, [isOpen, cloudConfig.dbUrl, refreshRemote]);
+
+  if (!isOpen) return null;
+
+  const handleSaveConfig = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const next = {
+      dbUrl: normalizeDbUrl(dbInput),
+      roomCode: roomInput.trim() || 'TC2026',
+    };
+    updateCloudConfig(next);
+    setSavedNotice(true);
+    setTimeout(() => setSavedNotice(false), 2000);
+    if (next.dbUrl) {
+      await syncNow();
+      const data = await fetchAllTeamsFromCloud(next);
+      if (data) setRemoteTeams(data);
+    }
+  };
+
+  const handleCopyLink = async (teamId: 'A' | 'B') => {
+    const shareUrl = buildTeamShareUrl(
+      {
+        dbUrl: normalizeDbUrl(dbInput),
+        roomCode: roomInput.trim() || 'TC2026',
+      },
+      teamId
+    );
+    try {
+      await navigator.clipboard.writeText(shareUrl);
+      setCopiedTeam(teamId);
+      setTimeout(() => setCopiedTeam(null), 2200);
+    } catch {
+      window.prompt(`複製 ${teamId} 隊專屬連結：`, shareUrl);
+    }
+  };
+
+  return (
+    <div
+      className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/65 p-0 sm:p-4 backdrop-blur-xs"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="live-monitor-title"
+    >
+      <div className="w-full max-w-lg max-h-[90vh] flex flex-col rounded-t-3xl sm:rounded-3xl bg-[#FDF8EE] border-2 border-stone-800 shadow-2xl overflow-hidden animate-fade-slide">
+        {/* Header */}
+        <div className="flex items-center justify-between px-5 py-4 bg-stone-900 text-amber-50">
+          <div className="flex items-center gap-2.5">
+            <Cloud className="w-6 h-6 text-amber-400 shrink-0" />
+            <h2 id="live-monitor-title" className="text-lg font-bold tracking-wide">
+              領隊雲端即時監控與分組連結
+            </h2>
+          </div>
+          <button
+            type="button"
+            onClick={onClose}
+            className="p-2 rounded-full hover:bg-stone-700"
+            aria-label="關閉監控"
+          >
+            <X className="w-6 h-6" />
+          </button>
+        </div>
+
+        <div className="flex-1 overflow-y-auto p-4 space-y-4">
+          {/* 1. 雲端設定表單 */}
+          <form
+            onSubmit={handleSaveConfig}
+            className="rounded-2xl bg-white border border-stone-300 p-4 space-y-3"
+          >
+            <div className="flex items-center justify-between">
+              <span className="text-sm font-black text-stone-900">
+                Firebase 雲端即時同步設定
+              </span>
+              {cloudConfig.dbUrl ? (
+                <span className="text-[11px] font-bold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800">
+                  已連線
+                </span>
+              ) : (
+                <span className="text-[11px] font-bold px-2 py-0.5 rounded-full bg-stone-100 text-stone-600">
+                  尚未設定（僅本機儲存）
+                </span>
+              )}
+            </div>
+
+            <div>
+              <label className="block text-[11px] font-bold text-stone-600 mb-1">
+                Firebase Realtime Database URL
+              </label>
+              <input
+                type="url"
+                value={dbInput}
+                onChange={(e) => setDbInput(e.target.value)}
+                placeholder="https://your-project-default-rtdb.firebaseio.com"
+                className="w-full px-3 py-2 rounded-xl border border-stone-300 text-xs font-mono text-stone-900"
+              />
+            </div>
+
+            <div className="flex items-end gap-2">
+              <div className="flex-1">
+                <label className="block text-[11px] font-bold text-stone-600 mb-1">
+                  場次代碼（兩隊須相同）
+                </label>
+                <input
+                  type="text"
+                  value={roomInput}
+                  onChange={(e) => setRoomInput(e.target.value)}
+                  placeholder="TC2026"
+                  className="w-full px-3 py-2 rounded-xl border border-stone-300 text-sm font-bold uppercase"
+                />
+              </div>
+              <button
+                type="submit"
+                className="px-4 py-2 rounded-xl bg-stone-900 text-amber-300 font-black text-xs shrink-0"
+              >
+                {savedNotice ? '已儲存！' : '儲存連線'}
+              </button>
+            </div>
+
+            <p className="text-[11px] text-stone-500 leading-relaxed">
+              💡 免費取得網址：前往 Firebase Console 建立專案 → Realtime Database → 以「測試模式」啟用，複製網址貼上即可自動即時同步。
+            </p>
+          </form>
+
+          {/* 2. 分發給兩組手機的專屬連結 */}
+          <div className="rounded-2xl bg-amber-50 border border-amber-300 p-4 space-y-2.5">
+            <div className="flex items-center gap-1.5 text-sm font-black text-amber-950">
+              <Share2 className="w-4 h-4 text-amber-700" />
+              <span>傳送專屬連結給兩組手機</span>
+            </div>
+            <p className="text-xs text-amber-900 leading-relaxed">
+              點擊複製連結貼到 LINE 群組，各組用手機打開後會<strong>自動鎖定組別並連線同步</strong>，不需手動輸入設定：
+            </p>
+            <div className="grid grid-cols-2 gap-2.5">
+              {(['A', 'B'] as const).map((tid) => (
+                <button
+                  key={tid}
+                  type="button"
+                  onClick={() => handleCopyLink(tid)}
+                  className="py-2.5 px-3 rounded-xl bg-white border-2 border-amber-400 text-stone-900 font-black text-xs flex items-center justify-center gap-1.5 active:scale-95 transition-transform"
+                >
+                  {copiedTeam === tid ? (
+                    <>
+                      <Check className="w-4 h-4 text-emerald-600" />
+                      <span>已複製 {tid} 隊連結</span>
+                    </>
+                  ) : (
+                    <>
+                      <Copy className="w-4 h-4 text-amber-700" />
+                      <span>複製 {tid} 隊連結</span>
+                    </>
+                  )}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          {/* 3. 兩隊即時戰況監控 */}
+          <div className="space-y-3">
+            <div className="flex items-center justify-between px-1">
+              <h3 className="text-sm font-black text-stone-900">
+                各隊即時進度總覽（每 10 秒自動更新）
+              </h3>
+              <button
+                type="button"
+                onClick={refreshRemote}
+                disabled={!cloudConfig.dbUrl || isLoading}
+                className="inline-flex items-center gap-1 text-xs font-bold text-stone-700 px-2.5 py-1 rounded-lg bg-white border border-stone-300 disabled:opacity-40"
+              >
+                <RefreshCw
+                  className={`w-3.5 h-3.5 ${isLoading ? 'animate-spin' : ''}`}
+                />
+                <span>重新整理</span>
+              </button>
+            </div>
+
+            {!cloudConfig.dbUrl ? (
+              <div className="rounded-2xl bg-stone-100 border border-stone-300 p-4 text-center text-xs text-stone-600">
+                尚未填入 Firebase Database URL，無法遠端讀取其他手機進度。
+              </div>
+            ) : fetchError ? (
+              <div className="rounded-2xl bg-rose-50 border border-rose-300 p-4 text-center text-xs font-bold text-rose-700">
+                無法連線至雲端資料庫，請確認 Database URL 是否正確且已開啟測試模式讀寫權限。
+              </div>
+            ) : (
+              <div className="space-y-3">
+                {(['A', 'B'] as const).map((tid) => {
+                  const remote = remoteTeams[tid];
+                  if (!remote) {
+                    return (
+                      <div
+                        key={tid}
+                        className="rounded-2xl bg-white border border-stone-300 p-4 text-xs text-stone-500"
+                      >
+                        <strong className="text-stone-900 text-sm">
+                          {tid} 隊
+                        </strong>
+                        ：尚未有雲端回報紀錄（等待該組答題或同步中）。
+                      </div>
+                    );
+                  }
+
+                  const reward = calculateTeamReward(remote);
+                  const mainDone = MAIN_STAGES.filter((s) =>
+                    remote.completedStages?.includes(s.id)
+                  ).length;
+                  const solvedTotal = Object.keys(
+                    remote.solvedQuestions ?? {}
+                  ).length;
+                  const skipEntries = STAGES.flatMap((st) =>
+                    st.questions
+                      .filter((q) => Boolean(remote.gmSkippedQuestions?.[q.id]))
+                      .map((q) => ({
+                        stageTitle: st.shortTitle,
+                        order: q.order,
+                        reason: remote.gmSkippedQuestions[q.id].reason,
+                      }))
+                  );
+
+                  return (
+                    <div
+                      key={tid}
+                      className="rounded-2xl bg-white border-2 border-stone-800 p-4 space-y-2.5"
+                    >
+                      <div className="flex items-center justify-between">
+                        <span className="text-base font-black text-stone-900">
+                          {tid} 隊
+                        </span>
+                        <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-stone-900 text-amber-300 text-xs font-black">
+                          <Trophy className="w-3.5 h-3.5" />
+                          {reward.totalScore} 分・NT${reward.rewardPerPerson}/人
+                        </span>
+                      </div>
+
+                      <div className="grid grid-cols-3 gap-2 text-center text-xs">
+                        <div className="rounded-xl bg-amber-50 p-2 border border-amber-200">
+                          <div className="text-[10px] text-stone-500">主關拼圖</div>
+                          <div className="font-black text-stone-900">
+                            {mainDone} / 8
+                          </div>
+                        </div>
+                        <div className="rounded-xl bg-sky-50 p-2 border border-sky-200">
+                          <div className="text-[10px] text-stone-500">累計答題</div>
+                          <div className="font-black text-stone-900">
+                            {solvedTotal} / 36
+                          </div>
+                        </div>
+                        <div className="rounded-xl bg-stone-50 p-2 border border-stone-200">
+                          <div className="text-[10px] text-stone-500">提示 / 跳過</div>
+                          <div className="font-black text-stone-900">
+                            {reward.hintUsedCount} / {reward.gmSkipCount}
+                          </div>
+                        </div>
+                      </div>
+
+                      {skipEntries.length > 0 && (
+                        <div className="rounded-xl bg-rose-50 border border-rose-200 p-2.5 text-[11px] text-rose-900 space-y-1">
+                          <div className="flex items-center gap-1 font-black">
+                            <ShieldAlert className="w-3.5 h-3.5" />
+                            <span>跳過原因：</span>
+                          </div>
+                          {skipEntries.map((sk, i) => (
+                            <div key={i}>
+                              • {sk.stageTitle} Q{sk.order}：{sk.reason}
+                            </div>
+                          ))}
+                        </div>
+                      )}
+
+                      <div className="text-[10px] text-stone-400 text-right">
+                        最後更新：
+                        {remote.updatedAt
+                          ? new Date(remote.updatedAt).toLocaleTimeString(
+                              'zh-TW'
+                            )
+                          : '未知'}
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+        </div>
+
+        <div className="p-4 bg-white border-t border-stone-200">
+          <button
+            type="button"
+            onClick={onClose}
+            className="w-full py-3.5 rounded-2xl bg-stone-900 text-white font-bold text-base"
+          >
+            關閉監控面板
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+};
