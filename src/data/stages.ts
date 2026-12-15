@@ -61,7 +61,10 @@ export interface Stage {
 export const GAME_CONFIG = {
   title: '時空偵探團：失落的 8 塊台中記憶',
   subtitle: '台中城市兩日實境尋寶大冒險',
+  /** 領隊密碼：現場跳過題目專用 */
   gmPin: '0000',
+  /** 主辦方密碼：開啟監控後台與審核到家／完賽／車票加分專用 */
+  organizerPin: '8888',
   finalGpsCoordinates: '24.1419, 120.6465',
   finalDestinationAddress: '408臺中市南屯區同心里五權西路二段245號',
   day1Curfew: '17:30',

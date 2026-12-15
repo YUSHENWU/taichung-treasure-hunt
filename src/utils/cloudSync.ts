@@ -13,7 +13,6 @@ export function normalizeDbUrl(url: string): string {
 }
 
 export function loadCloudConfig(): CloudSyncConfig {
-  // 1. 優先讀取網址參數 (?db=...&room=...&team=...)
   const params = new URLSearchParams(window.location.search);
   const urlDb = params.get('db');
   const urlRoom = params.get('room');
@@ -68,6 +67,9 @@ export interface SyncedTeamPayload extends TeamData {
   updatedAt: string;
 }
 
+/**
+ * 孩子端只 PATCH 自己的答題進度欄位，不會覆蓋主辦方後台的審核欄位
+ */
 export async function pushTeamToCloud(
   config: CloudSyncConfig,
   team: TeamData
@@ -75,8 +77,16 @@ export async function pushTeamToCloud(
   const base = normalizeDbUrl(config.dbUrl);
   if (!base || !config.roomCode) return false;
 
-  const payload: SyncedTeamPayload = {
-    ...team,
+  const payload = {
+    id: team.id,
+    name: team.name,
+    members: team.members,
+    solvedQuestions: team.solvedQuestions,
+    hintUsedQuestions: team.hintUsedQuestions,
+    gmSkippedQuestions: team.gmSkippedQuestions,
+    completedStages: team.completedStages,
+    gameVictory: team.gameVictory,
+    completedAt: team.completedAt ?? null,
     updatedAt: new Date().toISOString(),
   };
 
@@ -84,7 +94,7 @@ export async function pushTeamToCloud(
     const res = await fetch(
       `${base}/sessions/${encodeURIComponent(config.roomCode)}/teams/${team.id}.json`,
       {
-        method: 'PUT',
+        method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(payload),
       }
@@ -92,6 +102,60 @@ export async function pushTeamToCloud(
     return res.ok;
   } catch {
     return false;
+  }
+}
+
+export interface OrganizerApprovalsPayload {
+  day1OnTimeConfirmed?: boolean;
+  day2SafeCompleted?: boolean;
+  zhuifenTicketBonusConfirmed?: boolean;
+}
+
+/**
+ * 主辦方後台 PATCH 審核欄位（到家、完賽、車票加分），不會覆蓋孩子端答題進度
+ */
+export async function pushOrganizerApprovalToCloud(
+  config: CloudSyncConfig,
+  teamId: TeamId,
+  approvals: OrganizerApprovalsPayload
+): Promise<boolean> {
+  const base = normalizeDbUrl(config.dbUrl);
+  if (!base || !config.roomCode) return false;
+
+  try {
+    const res = await fetch(
+      `${base}/sessions/${encodeURIComponent(config.roomCode)}/teams/${teamId}.json`,
+      {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          ...approvals,
+          updatedAt: new Date().toISOString(),
+        }),
+      }
+    );
+    return res.ok;
+  } catch {
+    return false;
+  }
+}
+
+export async function fetchTeamFromCloud(
+  config: CloudSyncConfig,
+  teamId: TeamId
+): Promise<Partial<SyncedTeamPayload> | null> {
+  const base = normalizeDbUrl(config.dbUrl);
+  if (!base || !config.roomCode) return null;
+
+  try {
+    const res = await fetch(
+      `${base}/sessions/${encodeURIComponent(config.roomCode)}/teams/${teamId}.json`
+    );
+    if (!res.ok) return null;
+    const data = (await res.json()) as Partial<SyncedTeamPayload> | null;
+    return data;
+  } catch {
+    return null;
   }
 }
 

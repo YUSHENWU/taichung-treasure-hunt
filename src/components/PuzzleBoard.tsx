@@ -84,18 +84,14 @@ export const PuzzleBoard: React.FC<PuzzleBoardProps> = ({
   };
 
   const handleOpenLiveMonitorClick = () => {
-    if (isTeamLocked) {
-      setMonitorPinInput('');
-      setMonitorPinError(false);
-      setShowMonitorPinModal(true);
-    } else {
-      onOpenLiveMonitor();
-    }
+    setMonitorPinInput('');
+    setMonitorPinError(false);
+    setShowMonitorPinModal(true);
   };
 
   const handleConfirmMonitorPin = (e: React.FormEvent) => {
     e.preventDefault();
-    if (monitorPinInput.trim() !== GAME_CONFIG.gmPin) {
+    if (monitorPinInput.trim() !== GAME_CONFIG.organizerPin) {
       setMonitorPinError(true);
       return;
     }
@@ -436,7 +432,7 @@ export const PuzzleBoard: React.FC<PuzzleBoardProps> = ({
         >
           <Cloud className="w-4 h-4 text-sky-700 shrink-0" />
           <span>
-            領隊雲端即時監控＆分組連結
+            主辦方監控＆審核後台
             {cloudConfig.dbUrl
               ? syncStatus === 'synced'
                 ? '（已連線同步）'
@@ -457,7 +453,7 @@ export const PuzzleBoard: React.FC<PuzzleBoardProps> = ({
         </button>
       </footer>
 
-      {/* 領隊監控密碼驗證彈窗 */}
+      {/* 主辦方監控密碼驗證彈窗 */}
       {showMonitorPinModal && (
         <div
           className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-xs"
@@ -466,10 +462,10 @@ export const PuzzleBoard: React.FC<PuzzleBoardProps> = ({
         >
           <div className="w-full max-w-sm rounded-3xl bg-white border-2 border-stone-800 p-6 shadow-2xl animate-fade-slide">
             <h3 className="text-lg font-black text-stone-900 mb-1.5">
-              請輸入領隊密碼
+              請輸入主辦方密碼
             </h3>
             <p className="text-xs text-stone-600 mb-4">
-              為避免看見其他組別的分數與進度，領隊監控面板僅限帶隊大人開啟。
+              監控各隊分數與審核到家／完賽／車票加分僅限主辦方開啟（與領隊跳題密碼不同）。
             </p>
             <form onSubmit={handleConfirmMonitorPin} className="space-y-3">
               <input
@@ -480,13 +476,13 @@ export const PuzzleBoard: React.FC<PuzzleBoardProps> = ({
                   setMonitorPinInput(e.target.value);
                   setMonitorPinError(false);
                 }}
-                placeholder="輸入領隊密碼（0000）"
+                placeholder="輸入主辦方密碼"
                 autoFocus
                 className="w-full px-4 py-2.5 rounded-2xl border-2 border-stone-300 text-center text-lg font-black tracking-widest focus:outline-none focus:border-stone-900"
               />
               {monitorPinError && (
                 <p className="text-xs font-bold text-rose-600 text-center">
-                  密碼錯誤，請再試一次
+                  主辦方密碼錯誤，請再試一次
                 </p>
               )}
               <div className="grid grid-cols-2 gap-2.5">

@@ -6,15 +6,23 @@ import {
   RefreshCw,
   Share2,
   ShieldAlert,
+  ShieldCheck,
   Trophy,
   X,
 } from 'lucide-react';
-import { calculateTeamScore, useGame } from '../context/GameContext';
-import { MAIN_STAGES, STAGES } from '../data/stages';
+import {
+  calculateTeamScore,
+  DAY1_SAFE_BONUS,
+  DAY2_SAFE_BONUS,
+  TICKET_BONUS,
+  useGame,
+} from '../context/GameContext';
+import { GAME_CONFIG, MAIN_STAGES, STAGES } from '../data/stages';
 import {
   buildTeamShareUrl,
   fetchAllTeamsFromCloud,
   normalizeDbUrl,
+  type OrganizerApprovalsPayload,
   type SyncedTeamPayload,
 } from '../utils/cloudSync';
 
@@ -27,7 +35,12 @@ export const LiveMonitorModal: React.FC<LiveMonitorModalProps> = ({
   isOpen,
   onClose,
 }) => {
-  const { cloudConfig, updateCloudConfig, syncNow } = useGame();
+  const {
+    cloudConfig,
+    updateCloudConfig,
+    syncNow,
+    setOrganizerApproval,
+  } = useGame();
   const [dbInput, setDbInput] = useState(cloudConfig.dbUrl);
   const [roomInput, setRoomInput] = useState(cloudConfig.roomCode);
   const [savedNotice, setSavedNotice] = useState(false);
@@ -100,6 +113,24 @@ export const LiveMonitorModal: React.FC<LiveMonitorModalProps> = ({
     }
   };
 
+  const handleToggleApproval = async (
+    teamId: 'A' | 'B',
+    patch: OrganizerApprovalsPayload
+  ) => {
+    setRemoteTeams((prev) => {
+      const existing = prev[teamId];
+      if (!existing) return prev;
+      return {
+        ...prev,
+        [teamId]: {
+          ...existing,
+          ...patch,
+        },
+      };
+    });
+    await setOrganizerApproval(teamId, patch);
+  };
+
   return (
     <div
       className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/65 p-0 sm:p-4 backdrop-blur-xs"
@@ -113,7 +144,7 @@ export const LiveMonitorModal: React.FC<LiveMonitorModalProps> = ({
           <div className="flex items-center gap-2.5">
             <Cloud className="w-6 h-6 text-amber-400 shrink-0" />
             <h2 id="live-monitor-title" className="text-lg font-bold tracking-wide">
-              領隊雲端即時監控與分組連結
+              主辦方監控＆審核後台
             </h2>
           </div>
           <button
@@ -142,7 +173,7 @@ export const LiveMonitorModal: React.FC<LiveMonitorModalProps> = ({
                 </span>
               ) : (
                 <span className="text-[11px] font-bold px-2 py-0.5 rounded-full bg-stone-100 text-stone-600">
-                  尚未設定（僅本機儲存）
+                  尚未設定
                 </span>
               )}
             </div>
@@ -215,11 +246,11 @@ export const LiveMonitorModal: React.FC<LiveMonitorModalProps> = ({
             </div>
           </div>
 
-          {/* 3. 兩隊即時戰況監控 */}
+          {/* 3. 兩隊即時戰況監控與主辦方加分審核 */}
           <div className="space-y-3">
             <div className="flex items-center justify-between px-1">
               <h3 className="text-sm font-black text-stone-900">
-                各隊即時進度總覽（每 10 秒自動更新）
+                各隊即時進度與主辦方審核（每 10 秒自動更新）
               </h3>
               <button
                 type="button"
@@ -290,7 +321,7 @@ export const LiveMonitorModal: React.FC<LiveMonitorModalProps> = ({
                   return (
                     <div
                       key={tid}
-                      className="rounded-2xl bg-white border-2 border-stone-800 p-4 space-y-2.5"
+                      className="rounded-2xl bg-white border-2 border-stone-800 p-4 space-y-3"
                     >
                       <div className="flex items-center justify-between">
                         <span className="text-base font-black text-stone-900">
@@ -321,6 +352,59 @@ export const LiveMonitorModal: React.FC<LiveMonitorModalProps> = ({
                             {scoreInfo.hintUsedCount} / {scoreInfo.gmSkipCount}
                           </div>
                         </div>
+                      </div>
+
+                      {/* 主辦方後台審核控制（預設皆為 false，須由主辦方確認後加入） */}
+                      <div className="rounded-xl bg-emerald-50/70 border border-emerald-300 p-3 space-y-2">
+                        <div className="flex items-center gap-1.5 text-xs font-black text-emerald-950">
+                          <ShieldCheck className="w-4 h-4 text-emerald-700" />
+                          <span>主辦方審核加分（領隊回報後勾選）</span>
+                        </div>
+                        <label className="flex items-center gap-2 text-xs font-bold text-stone-800 cursor-pointer">
+                          <input
+                            type="checkbox"
+                            checked={remote.day1OnTimeConfirmed === true}
+                            onChange={(e) =>
+                              void handleToggleApproval(tid, {
+                                day1OnTimeConfirmed: e.target.checked,
+                              })
+                            }
+                            className="w-4 h-4 accent-emerald-700"
+                          />
+                          <span>
+                            第一天 {GAME_CONFIG.day1Curfew} 前準時到家 (+{DAY1_SAFE_BONUS} 分)
+                          </span>
+                        </label>
+                        <label className="flex items-center gap-2 text-xs font-bold text-stone-800 cursor-pointer">
+                          <input
+                            type="checkbox"
+                            checked={remote.day2SafeCompleted === true}
+                            onChange={(e) =>
+                              void handleToggleApproval(tid, {
+                                day2SafeCompleted: e.target.checked,
+                              })
+                            }
+                            className="w-4 h-4 accent-emerald-700"
+                          />
+                          <span>
+                            第二天安全完賽 (+{DAY2_SAFE_BONUS} 分)
+                          </span>
+                        </label>
+                        <label className="flex items-center gap-2 text-xs font-bold text-amber-950 cursor-pointer">
+                          <input
+                            type="checkbox"
+                            checked={remote.zhuifenTicketBonusConfirmed === true}
+                            onChange={(e) =>
+                              void handleToggleApproval(tid, {
+                                zhuifenTicketBonusConfirmed: e.target.checked,
+                              })
+                            }
+                            className="w-4 h-4 accent-amber-700"
+                          />
+                          <span>
+                            取得「追分成功」紀念車票 (+{TICKET_BONUS} 分)
+                          </span>
+                        </label>
                       </div>
 
                       {skipEntries.length > 0 && (

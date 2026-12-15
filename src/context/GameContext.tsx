@@ -15,9 +15,12 @@ import {
 } from '../data/stages';
 import {
   type CloudSyncConfig,
+  fetchTeamFromCloud,
   getInitialTeamFromUrl,
   isTeamLockedByUrl,
   loadCloudConfig,
+  type OrganizerApprovalsPayload,
+  pushOrganizerApprovalToCloud,
   pushTeamToCloud,
   saveCloudConfig,
 } from '../utils/cloudSync';
@@ -26,9 +29,9 @@ const STORAGE_KEY = 'taichung_treasure_hunt_v2';
 
 export const HINT_PENALTY = 3;
 export const GM_SKIP_PENALTY = 10; // 跳過大扣分
-export const DAY1_SAFE_BONUS = 15; // 第一天 17:30 前準時到家／南屯獎勵
-export const DAY2_SAFE_BONUS = 15; // 第二天安全完賽獎勵（避免奔跑）
-export const TICKET_BONUS = 20; // 取得「追分成功」車票額外加分
+export const DAY1_SAFE_BONUS = 15; // 第一天 17:30 前準時到家獎勵（由主辦方審核）
+export const DAY2_SAFE_BONUS = 15; // 第二天安全完賽獎勵（由主辦方審核）
+export const TICKET_BONUS = 20; // 取得「追分成功」車票額外加分（由主辦方審核）
 
 export type TeamId = 'A' | 'B';
 
@@ -47,11 +50,11 @@ export interface TeamData {
   completedStages: string[];
   gameVictory: boolean;
   completedAt?: string;
-  /** 主辦方審核：第一天是否於 17:30 前準時到家 */
+  /** 主辦方審核：第一天是否於 17:30 前準時到家（預設 false） */
   day1OnTimeConfirmed: boolean;
-  /** 主辦方審核：第二天是否無奔跑安全完賽 */
+  /** 主辦方審核：第二天是否無奔跑安全完賽（預設 false） */
   day2SafeCompleted: boolean;
-  /** 主辦方審核：是否取得「追分成功」紀念車票（加分題） */
+  /** 主辦方審核：是否取得「追分成功」紀念車票（預設 false） */
   zhuifenTicketBonusConfirmed: boolean;
 }
 
@@ -76,8 +79,8 @@ function createDefaultTeam(id: TeamId): TeamData {
     gmSkippedQuestions: {},
     completedStages: [],
     gameVictory: false,
-    day1OnTimeConfirmed: true,
-    day2SafeCompleted: true,
+    day1OnTimeConfirmed: false,
+    day2SafeCompleted: false,
     zhuifenTicketBonusConfirmed: false,
   };
 }
@@ -180,11 +183,11 @@ export function calculateTeamScore(team: TeamData): TeamScoreBreakdown {
   }
   questionScore = Math.round(questionScore * 10) / 10;
 
-  const day1OnTime = team?.day1OnTimeConfirmed !== false;
+  const day1OnTime = team?.day1OnTimeConfirmed === true;
   const day1Bonus = day1OnTime ? DAY1_SAFE_BONUS : 0;
-  const day2Bonus = team?.day2SafeCompleted !== false ? DAY2_SAFE_BONUS : 0;
+  const day2Bonus = team?.day2SafeCompleted === true ? DAY2_SAFE_BONUS : 0;
   const timeBonus = day1Bonus + day2Bonus;
-  const ticketBonus = team?.zhuifenTicketBonusConfirmed ? TICKET_BONUS : 0;
+  const ticketBonus = team?.zhuifenTicketBonusConfirmed === true ? TICKET_BONUS : 0;
 
   const totalScore = Math.max(
     0,
@@ -221,16 +224,12 @@ interface GameContextValue {
   updateCloudConfig: (next: CloudSyncConfig) => void;
   syncNow: () => Promise<void>;
   setActiveTeamId: (id: TeamId) => void;
+  setOrganizerApproval: (
+    teamId: TeamId,
+    approvals: OrganizerApprovalsPayload
+  ) => Promise<boolean>;
   updateTeamLogistics: (
-    updates: Partial<
-      Pick<
-        TeamData,
-        | 'day1OnTimeConfirmed'
-        | 'day2SafeCompleted'
-        | 'zhuifenTicketBonusConfirmed'
-        | 'members'
-      >
-    >
+    updates: Partial<Pick<TeamData, 'members'>>
   ) => void;
   finishAdventure: () => void;
   getStageSolvedCount: (stageId: string) => number;
@@ -282,13 +281,89 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({
     }
   }, [cloudConfig, activeTeam]);
 
+  // 孩子端自動上傳自己的答題進度（不含主辦方審核欄位）
   useEffect(() => {
     if (!cloudConfig.dbUrl) return;
     const timer = window.setTimeout(() => {
       void syncNow();
     }, 450);
     return () => clearTimeout(timer);
-  }, [activeTeam, cloudConfig.dbUrl, cloudConfig.roomCode, syncNow]);
+  }, [
+    activeTeam.solvedQuestions,
+    activeTeam.hintUsedQuestions,
+    activeTeam.gmSkippedQuestions,
+    activeTeam.completedStages,
+    activeTeam.gameVictory,
+    cloudConfig.dbUrl,
+    cloudConfig.roomCode,
+    syncNow,
+  ]);
+
+  // 孩子端定期從 Firebase 拉取主辦方審核狀態（到家、完賽、車票加分）
+  useEffect(() => {
+    if (!cloudConfig.dbUrl) return;
+    const pullApprovals = async () => {
+      const remote = await fetchTeamFromCloud(cloudConfig, state.activeTeamId);
+      if (!remote) return;
+      setState((prev) => {
+        const cur = prev.teams[prev.activeTeamId];
+        const nextDay1 =
+          typeof remote.day1OnTimeConfirmed === 'boolean'
+            ? remote.day1OnTimeConfirmed
+            : cur.day1OnTimeConfirmed;
+        const nextDay2 =
+          typeof remote.day2SafeCompleted === 'boolean'
+            ? remote.day2SafeCompleted
+            : cur.day2SafeCompleted;
+        const nextTicket =
+          typeof remote.zhuifenTicketBonusConfirmed === 'boolean'
+            ? remote.zhuifenTicketBonusConfirmed
+            : cur.zhuifenTicketBonusConfirmed;
+        if (
+          nextDay1 === cur.day1OnTimeConfirmed &&
+          nextDay2 === cur.day2SafeCompleted &&
+          nextTicket === cur.zhuifenTicketBonusConfirmed
+        ) {
+          return prev;
+        }
+        return {
+          ...prev,
+          teams: {
+            ...prev.teams,
+            [prev.activeTeamId]: {
+              ...cur,
+              day1OnTimeConfirmed: nextDay1,
+              day2SafeCompleted: nextDay2,
+              zhuifenTicketBonusConfirmed: nextTicket,
+            },
+          },
+        };
+      });
+    };
+    void pullApprovals();
+    const timer = window.setInterval(() => {
+      void pullApprovals();
+    }, 15000);
+    return () => clearInterval(timer);
+  }, [cloudConfig, state.activeTeamId]);
+
+  const setOrganizerApproval = async (
+    teamId: TeamId,
+    approvals: OrganizerApprovalsPayload
+  ): Promise<boolean> => {
+    setState((prev) => ({
+      ...prev,
+      teams: {
+        ...prev.teams,
+        [teamId]: {
+          ...prev.teams[teamId],
+          ...approvals,
+        },
+      },
+    }));
+    if (!cloudConfig.dbUrl) return true;
+    return pushOrganizerApprovalToCloud(cloudConfig, teamId, approvals);
+  };
 
   const updateCloudConfig = (next: CloudSyncConfig) => {
     saveCloudConfig(next);
@@ -316,15 +391,7 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({
   };
 
   const updateTeamLogistics = (
-    updates: Partial<
-      Pick<
-        TeamData,
-        | 'day1OnTimeConfirmed'
-        | 'day2SafeCompleted'
-        | 'zhuifenTicketBonusConfirmed'
-        | 'members'
-      >
-    >
+    updates: Partial<Pick<TeamData, 'members'>>
   ) => {
     setState((prev) => {
       const current = prev.teams[prev.activeTeamId];
@@ -502,6 +569,7 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({
         updateCloudConfig,
         syncNow,
         setActiveTeamId,
+        setOrganizerApproval,
         updateTeamLogistics,
         finishAdventure,
         getStageSolvedCount,

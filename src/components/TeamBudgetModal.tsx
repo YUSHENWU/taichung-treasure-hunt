@@ -54,9 +54,7 @@ export const TeamBudgetModal: React.FC<TeamBudgetModalProps> = ({
           <div className="flex items-center gap-2.5">
             <Award className="w-6 h-6 text-amber-400 shrink-0" />
             <h2 id="team-budget-title" className="text-lg font-bold tracking-wide">
-              {isTeamLocked
-                ? `${activeTeam.id} 隊計分規則與得分`
-                : '計分規則與主辦方審核設定'}
+              {activeTeam.id} 隊計分規則與得分
             </h2>
           </div>
           <button
@@ -70,7 +68,7 @@ export const TeamBudgetModal: React.FC<TeamBudgetModalProps> = ({
         </div>
 
         <div className="flex-1 overflow-y-auto p-4 space-y-4">
-          {/* 未鎖定隊伍時（主辦方總控模式）才顯示 A / B 兩隊切換 */}
+          {/* 未鎖定隊伍時才顯示 A / B 兩隊切換 */}
           {!isTeamLocked && (
             <div className="grid grid-cols-2 gap-2.5">
               {(['A', 'B'] as const).map((tid) => {
@@ -165,7 +163,7 @@ export const TeamBudgetModal: React.FC<TeamBudgetModalProps> = ({
                 <li>
                   • <strong>時間安全加分：</strong>第一天於 {GAME_CONFIG.day1Curfew} 前準時到家{' '}
                   <strong className="text-emerald-800">+{DAY1_SAFE_BONUS} 分</strong>；第二天無奔跑安全完賽{' '}
-                  <strong className="text-emerald-800">+{DAY2_SAFE_BONUS} 分</strong>。
+                  <strong className="text-emerald-800">+{DAY2_SAFE_BONUS} 分</strong>（由領隊回報後，主辦方於後台加入）。
                 </li>
                 <li>
                   • <strong>使用提示扣分：</strong>每使用一次提示，該題扣{' '}
@@ -186,115 +184,65 @@ export const TeamBudgetModal: React.FC<TeamBudgetModalProps> = ({
             </div>
           </div>
 
-          {/* 主辦方審核狀態 */}
+          {/* 主辦方審核狀態（僅顯示結果，由主辦方後台控制） */}
           <div className="rounded-2xl bg-white border border-stone-300 p-4">
             <div className="flex items-center justify-between mb-2">
               <div className="flex items-center gap-2 font-black text-stone-900 text-sm">
                 <ShieldCheck className="w-4 h-4 text-emerald-700" />
-                <span>主辦方審核項目</span>
+                <span>主辦方後台審核狀態</span>
               </div>
               <span className="inline-flex items-center gap-1 text-[11px] font-bold text-emerald-800 bg-emerald-100 px-2 py-0.5 rounded-full">
-                額外加分 +{rewardBreakdown.timeBonus + rewardBreakdown.ticketBonus} 分
+                已核可加分 +{rewardBreakdown.timeBonus + rewardBreakdown.ticketBonus} 分
               </span>
             </div>
 
-            {isTeamLocked ? (
-              <div className="space-y-1.5 text-xs text-stone-700">
-                <div>
-                  • 第一天 {GAME_CONFIG.day1Curfew} 前準時到家：
-                  <strong
-                    className={
-                      activeTeam.day1OnTimeConfirmed
-                        ? 'text-emerald-700'
-                        : 'text-rose-700'
-                    }
-                  >
-                    {activeTeam.day1OnTimeConfirmed
-                      ? `已通過 (+${DAY1_SAFE_BONUS} 分)`
-                      : '未達標 (0 分)'}
-                  </strong>
-                </div>
-                <div>
-                  • 第二天安全完賽：
-                  <strong
-                    className={
-                      activeTeam.day2SafeCompleted
-                        ? 'text-emerald-700'
-                        : 'text-rose-700'
-                    }
-                  >
-                    {activeTeam.day2SafeCompleted
-                      ? `已通過 (+${DAY2_SAFE_BONUS} 分)`
-                      : '未達標 (0 分)'}
-                  </strong>
-                </div>
-                <div>
-                  • 「追分成功」紀念車票（加分題）：
-                  <strong
-                    className={
-                      activeTeam.zhuifenTicketBonusConfirmed
-                        ? 'text-emerald-700'
-                        : 'text-stone-500'
-                    }
-                  >
-                    {activeTeam.zhuifenTicketBonusConfirmed
-                      ? `已取得 (+${TICKET_BONUS} 分)`
-                      : '未取得 (0 分)'}
-                  </strong>
-                </div>
-                <p className="text-[11px] text-stone-500 pt-1">
-                  （以上時間與車票等項目由主辦方統一審核確認）
-                </p>
+            <div className="space-y-1.5 text-xs text-stone-700">
+              <div>
+                • 第一天 {GAME_CONFIG.day1Curfew} 前準時到家：
+                <strong
+                  className={
+                    activeTeam.day1OnTimeConfirmed
+                      ? 'text-emerald-700'
+                      : 'text-stone-500'
+                  }
+                >
+                  {activeTeam.day1OnTimeConfirmed
+                    ? `已核可 (+${DAY1_SAFE_BONUS} 分)`
+                    : '尚未核可 (0 分)'}
+                </strong>
               </div>
-            ) : (
-              <div className="space-y-2.5">
-                <label className="flex items-center gap-2.5 p-2.5 rounded-xl border border-stone-300 bg-stone-50 cursor-pointer">
-                  <input
-                    type="checkbox"
-                    checked={activeTeam.day1OnTimeConfirmed}
-                    onChange={(e) =>
-                      updateTeamLogistics({
-                        day1OnTimeConfirmed: e.target.checked,
-                      })
-                    }
-                    className="w-4 h-4 accent-emerald-700"
-                  />
-                  <span className="text-xs font-bold text-stone-800">
-                    第一天 {GAME_CONFIG.day1Curfew} 前準時到家 (+{DAY1_SAFE_BONUS} 分)
-                  </span>
-                </label>
-                <label className="flex items-center gap-2.5 p-2.5 rounded-xl border border-stone-300 bg-stone-50 cursor-pointer">
-                  <input
-                    type="checkbox"
-                    checked={activeTeam.day2SafeCompleted}
-                    onChange={(e) =>
-                      updateTeamLogistics({
-                        day2SafeCompleted: e.target.checked,
-                      })
-                    }
-                    className="w-4 h-4 accent-emerald-700"
-                  />
-                  <span className="text-xs font-bold text-stone-800">
-                    第二天無奔跑安全完賽 (+{DAY2_SAFE_BONUS} 分)
-                  </span>
-                </label>
-                <label className="flex items-center gap-2.5 p-2.5 rounded-xl border border-amber-300 bg-amber-50 cursor-pointer">
-                  <input
-                    type="checkbox"
-                    checked={activeTeam.zhuifenTicketBonusConfirmed}
-                    onChange={(e) =>
-                      updateTeamLogistics({
-                        zhuifenTicketBonusConfirmed: e.target.checked,
-                      })
-                    }
-                    className="w-4 h-4 accent-amber-700"
-                  />
-                  <span className="text-xs font-bold text-amber-950">
-                    取得「追分成功」紀念車票 (+{TICKET_BONUS} 分)
-                  </span>
-                </label>
+              <div>
+                • 第二天無奔跑安全完賽：
+                <strong
+                  className={
+                    activeTeam.day2SafeCompleted
+                      ? 'text-emerald-700'
+                      : 'text-stone-500'
+                  }
+                >
+                  {activeTeam.day2SafeCompleted
+                    ? `已核可 (+${DAY2_SAFE_BONUS} 分)`
+                    : '尚未核可 (0 分)'}
+                </strong>
               </div>
-            )}
+              <div>
+                • 「追分成功」紀念車票（加分題）：
+                <strong
+                  className={
+                    activeTeam.zhuifenTicketBonusConfirmed
+                      ? 'text-emerald-700'
+                      : 'text-stone-500'
+                  }
+                >
+                  {activeTeam.zhuifenTicketBonusConfirmed
+                    ? `已核可 (+${TICKET_BONUS} 分)`
+                    : '尚未核可 (0 分)'}
+                </strong>
+              </div>
+              <p className="text-[11px] text-stone-500 pt-1">
+                （須由領隊回報後，由主辦方於「主辦方監控＆審核後台」控制加入）
+              </p>
+            </div>
           </div>
 
           {/* 總分顯示 */}
