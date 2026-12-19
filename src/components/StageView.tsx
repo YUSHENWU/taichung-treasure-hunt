@@ -3,6 +3,7 @@ import confetti from 'canvas-confetti';
 import {
   ArrowLeft,
   Bus,
+  Camera,
   CheckCircle2,
   ChevronDown,
   ChevronUp,
@@ -335,9 +336,46 @@ export const StageView: React.FC<StageViewProps> = ({
               </div>
 
               {/* 題目敘述 */}
-              <h2 className="text-base sm:text-lg font-bold text-stone-900 leading-relaxed mb-4">
+              <h2 className="text-base sm:text-lg font-bold text-stone-900 leading-relaxed mb-3">
                 {q.prompt}
               </h2>
+
+              {/* 現場線索參考照片（關鍵文字區域強力模糊／馬賽克遮罩） */}
+              {q.clueImage && (
+                <div className="mb-4 rounded-2xl overflow-hidden border border-stone-300 bg-stone-100">
+                  <div className="relative aspect-[4/3] w-full overflow-hidden bg-stone-200">
+                    <img
+                      src={q.clueImage.src}
+                      alt={q.clueImage.caption}
+                      loading="lazy"
+                      className={`w-full h-full object-cover transition-all duration-500 ${
+                        solved ? 'blur-0 scale-100' : 'blur-[5px] scale-105'
+                      }`}
+                    />
+                    {!solved && (
+                      <div
+                        className={`absolute pointer-events-none backdrop-blur-2xl bg-stone-100/80 border-2 border-white/70 rounded-xl flex items-center justify-center shadow-md ${
+                          q.clueImage.maskArea === 'center'
+                            ? 'inset-x-[14%] top-[32%] bottom-[24%]'
+                            : q.clueImage.maskArea === 'bottom-right'
+                              ? 'right-[2%] bottom-[4%] w-[50%] h-[62%]'
+                              : q.clueImage.maskArea === 'bottom-left'
+                                ? 'left-[2%] bottom-[4%] w-[56%] h-[54%]'
+                                : 'inset-[10%]'
+                        }`}
+                      >
+                        <span className="px-3 py-1.5 rounded-lg bg-stone-900/85 text-amber-200 text-[11px] font-black tracking-wide shadow-xs">
+                          現場文字已馬賽克遮罩
+                        </span>
+                      </div>
+                    )}
+                  </div>
+                  <div className="px-3 py-2 bg-stone-800 text-amber-100 text-[11px] font-medium flex items-center gap-1.5">
+                    <Camera className="w-3.5 h-3.5 text-amber-400 shrink-0" />
+                    <span>{q.clueImage.caption}</span>
+                  </div>
+                </div>
+              )}
 
               {/* 已解開：顯示答案、跳過原因與 chainStory；未解開：顯示輸入表單與提示 */}
               {solved ? (
