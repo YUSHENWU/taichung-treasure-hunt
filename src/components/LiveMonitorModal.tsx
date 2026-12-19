@@ -463,6 +463,63 @@ export const LiveMonitorModal: React.FC<LiveMonitorModalProps> = ({
                         </div>
                       )}
 
+                      {remote.stageMemories &&
+                        Object.keys(remote.stageMemories).length > 0 && (
+                          <div className="rounded-xl bg-amber-50/80 border border-amber-200 p-3 space-y-2">
+                            <div className="text-xs font-black text-amber-950">
+                              📸 各關過關紀念合照（
+                              {Object.keys(remote.stageMemories).length} 張）
+                            </div>
+                            <div className="grid grid-cols-2 gap-2">
+                              {STAGES.filter(
+                                (st) =>
+                                  Boolean(
+                                    remote.stageMemories?.[st.id]?.photoDataUrl
+                                  )
+                              ).map((st) => {
+                                const mem = remote.stageMemories![st.id]!;
+                                return (
+                                  <div
+                                    key={st.id}
+                                    className="rounded-lg bg-white border border-amber-200 overflow-hidden"
+                                  >
+                                    <img
+                                      src={mem.photoDataUrl}
+                                      alt={`${st.shortTitle} 合照`}
+                                      className="w-full h-24 object-cover"
+                                    />
+                                    <div className="p-1.5 text-[10px] space-y-0.5">
+                                      <div className="font-bold text-stone-900 truncate">
+                                        {st.shortTitle}
+                                      </div>
+                                      {typeof mem.lat === 'number' &&
+                                      typeof mem.lng === 'number' ? (
+                                        <a
+                                          href={`https://www.google.com/maps?q=${mem.lat},${mem.lng}`}
+                                          target="_blank"
+                                          rel="noopener noreferrer"
+                                          className="text-sky-700 underline font-mono block truncate"
+                                        >
+                                          📍 {mem.lat}, {mem.lng}
+                                        </a>
+                                      ) : (
+                                        <span className="text-stone-400">
+                                          {new Date(
+                                            mem.capturedAt
+                                          ).toLocaleTimeString('zh-TW', {
+                                            hour: '2-digit',
+                                            minute: '2-digit',
+                                          })}
+                                        </span>
+                                      )}
+                                    </div>
+                                  </div>
+                                );
+                              })}
+                            </div>
+                          </div>
+                        )}
+
                       <div className="text-[10px] text-stone-400 text-right">
                         最後更新：
                         {remote.updatedAt

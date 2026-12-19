@@ -21,9 +21,11 @@ import {
   loadCloudConfig,
   type OrganizerApprovalsPayload,
   pushOrganizerApprovalToCloud,
+  pushStageMemoryToCloud,
   pushTeamLocationToCloud,
   pushTeamToCloud,
   saveCloudConfig,
+  type StageMemory,
   type TeamLocation,
 } from '../utils/cloudSync';
 
@@ -50,6 +52,7 @@ export interface TeamData {
   hintUsedQuestions: Record<string, boolean>;
   gmSkippedQuestions: Record<string, GmSkipRecord>;
   completedStages: string[];
+  stageMemories?: Record<string, StageMemory>;
   gameVictory: boolean;
   completedAt?: string;
   /** 主辦方審核：第一天是否於 17:30 前準時到家（預設 false） */
@@ -80,6 +83,7 @@ function createDefaultTeam(id: TeamId): TeamData {
     hintUsedQuestions: {},
     gmSkippedQuestions: {},
     completedStages: [],
+    stageMemories: {},
     gameVictory: false,
     day1OnTimeConfirmed: false,
     day2SafeCompleted: false,
@@ -242,6 +246,7 @@ interface GameContextValue {
   updateTeamLogistics: (
     updates: Partial<Pick<TeamData, 'members'>>
   ) => void;
+  saveStageMemory: (stageId: string, memory: StageMemory) => Promise<void>;
   finishAdventure: () => void;
   getStageSolvedCount: (stageId: string) => number;
   getStageScore: (stageId: string) => number;
@@ -611,6 +616,29 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({
     return { stageJustCompleted, gameJustWon };
   };
 
+  const saveStageMemory = async (stageId: string, memory: StageMemory) => {
+    const teamId = state.activeTeamId;
+    setState((prev) => {
+      const current = prev.teams[teamId];
+      return {
+        ...prev,
+        teams: {
+          ...prev.teams,
+          [teamId]: {
+            ...current,
+            stageMemories: {
+              ...(current.stageMemories ?? {}),
+              [stageId]: memory,
+            },
+          },
+        },
+      };
+    });
+    if (cloudConfig.dbUrl) {
+      await pushStageMemoryToCloud(cloudConfig, teamId, stageId, memory);
+    }
+  };
+
   const resetGame = () => {
     setState((prev) => ({
       ...prev,
@@ -641,6 +669,7 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({
         setActiveTeamId,
         setOrganizerApproval,
         updateTeamLogistics,
+        saveStageMemory,
         finishAdventure,
         getStageSolvedCount,
         getStageScore,

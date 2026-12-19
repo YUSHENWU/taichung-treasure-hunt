@@ -190,6 +190,47 @@ export const VictoryModal: React.FC<VictoryModalProps> = ({
           </div>
         )}
 
+        {/* 兩日尋寶紀念相簿 */}
+        {activeTeam.stageMemories &&
+          Object.keys(activeTeam.stageMemories).length > 0 && (
+            <div className="rounded-2xl bg-white border border-amber-300 p-3.5 mb-4 text-left">
+              <div className="text-xs font-black text-amber-900 mb-2">
+                📸 兩日尋寶全員紀念相簿
+              </div>
+              <div className="grid grid-cols-2 gap-2">
+                {STAGES.filter(
+                  (st) =>
+                    Boolean(activeTeam.stageMemories?.[st.id]?.photoDataUrl)
+                ).map((st) => {
+                  const mem = activeTeam.stageMemories![st.id];
+                  return (
+                    <div
+                      key={st.id}
+                      className="rounded-xl bg-amber-50/60 border border-amber-200 overflow-hidden"
+                    >
+                      <img
+                        src={mem.photoDataUrl}
+                        alt={`${st.shortTitle} 合照`}
+                        className="w-full h-24 object-cover"
+                      />
+                      <div className="p-1.5 text-[10px]">
+                        <div className="font-bold text-stone-900 truncate">
+                          {st.shortTitle}
+                        </div>
+                        {typeof mem.lat === 'number' &&
+                          typeof mem.lng === 'number' && (
+                            <div className="text-stone-500 font-mono truncate">
+                              📍 {mem.lat}, {mem.lng}
+                            </div>
+                          )}
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+
         {/* Certificate Frame */}
         <div className="rounded-2xl bg-white border-2 border-dashed border-amber-400 p-4 mb-5 text-left shadow-inner">
           <div className="flex items-center gap-2 text-amber-800 font-bold text-sm mb-2">

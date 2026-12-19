@@ -29,6 +29,7 @@ import {
   type Stage,
 } from '../data/stages';
 import { isAnswerCorrect } from '../utils/answerMatcher';
+import { compressImageFile } from '../utils/imageCompress';
 
 interface StageViewProps {
   stage: Stage;
@@ -50,6 +51,8 @@ export const StageView: React.FC<StageViewProps> = ({
   const {
     activeTeam,
     rewardBreakdown,
+    lastSharedLocation,
+    saveStageMemory,
     getStageSolvedCount,
     getStageScore,
     getQuestionScore,
@@ -63,11 +66,15 @@ export const StageView: React.FC<StageViewProps> = ({
   const solvedCount = getStageSolvedCount(stage.id);
   const stageScore = getStageScore(stage.id);
   const stageCompleted = isStageCompleted(stage.id);
+  const stageMemory = activeTeam.stageMemories?.[stage.id];
 
   const [inputs, setInputs] = useState<Record<string, string>>({});
   const [errorQuestionId, setErrorQuestionId] = useState<string | null>(null);
   const [openHints, setOpenHints] = useState<Record<string, boolean>>({});
   const [showStageClearModal, setShowStageClearModal] = useState(false);
+  const [pendingVictory, setPendingVictory] = useState(false);
+  const [isUploadingPhoto, setIsUploadingPhoto] = useState(false);
+  const [photoError, setPhotoError] = useState<string | null>(null);
 
   // GM Skip modal state
   const [gmTargetQuestion, setGmTargetQuestion] = useState<Question | null>(null);
@@ -112,9 +119,8 @@ export const StageView: React.FC<StageViewProps> = ({
       userVal.trim()
     );
 
-    if (gameJustWon) {
-      onGameVictory();
-    } else if (stageJustCompleted) {
+    if (stageJustCompleted || gameJustWon) {
+      if (gameJustWon) setPendingVictory(true);
       triggerStageConfetti();
       setShowStageClearModal(true);
     }
@@ -153,11 +159,51 @@ export const StageView: React.FC<StageViewProps> = ({
     setGmReasonInput('');
     setGmErrorMsg(null);
 
-    if (gameJustWon) {
-      onGameVictory();
-    } else if (stageJustCompleted) {
+    if (stageJustCompleted || gameJustWon) {
+      if (gameJustWon) setPendingVictory(true);
       triggerStageConfetti();
       setShowStageClearModal(true);
+    }
+  };
+
+  const handlePhotoUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+
+    setIsUploadingPhoto(true);
+    setPhotoError(null);
+    try {
+      const photoDataUrl = await compressImageFile(file, 720, 0.65);
+
+      let lat: number | undefined = lastSharedLocation?.lat;
+      let lng: number | undefined = lastSharedLocation?.lng;
+
+      if (typeof navigator !== 'undefined' && 'geolocation' in navigator) {
+        try {
+          const pos = await new Promise<GeolocationPosition>((res, rej) => {
+            navigator.geolocation.getCurrentPosition(res, rej, {
+              enableHighAccuracy: true,
+              timeout: 5000,
+              maximumAge: 30000,
+            });
+          });
+          lat = Math.round(pos.coords.latitude * 100000) / 100000;
+          lng = Math.round(pos.coords.longitude * 100000) / 100000;
+        } catch {
+          // 若未開定位則使用最近一次位置或略過座標
+        }
+      }
+
+      await saveStageMemory(stage.id, {
+        photoDataUrl,
+        lat,
+        lng,
+        capturedAt: new Date().toISOString(),
+      });
+    } catch {
+      setPhotoError('照片處理失敗，請重新選擇或拍攝一次');
+    } finally {
+      setIsUploadingPhoto(false);
     }
   };
 
@@ -599,50 +645,139 @@ export const StageView: React.FC<StageViewProps> = ({
         </div>
       )}
 
-      {/* 3. 關卡完成彈窗 */}
+      {/* 3. 關卡完成彈窗（須上傳全員紀念合照並紀錄地點） */}
       {showStageClearModal && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4 backdrop-blur-xs"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-xs overflow-y-auto"
           role="dialog"
           aria-modal="true"
           aria-labelledby="stage-clear-title"
         >
-          <div className="w-full max-w-sm rounded-3xl bg-gradient-to-b from-amber-50 to-white border-4 border-amber-500 p-6 text-center shadow-2xl animate-fade-slide">
-            <div className="mx-auto w-16 h-16 rounded-2xl bg-amber-400 flex items-center justify-center text-3xl shadow-md mb-4">
+          <div className="w-full max-w-sm rounded-3xl bg-gradient-to-b from-amber-50 to-white border-4 border-amber-500 p-5 text-center shadow-2xl animate-fade-slide my-auto max-h-[92vh] overflow-y-auto">
+            <div className="mx-auto w-14 h-14 rounded-2xl bg-amber-400 flex items-center justify-center text-3xl shadow-md mb-3">
               {stage.emoji}
             </div>
-            <div className="inline-flex items-center gap-1 px-3 py-1 rounded-full bg-emerald-100 text-emerald-900 text-xs font-black mb-2">
+            <div className="inline-flex items-center gap-1 px-3 py-1 rounded-full bg-emerald-100 text-emerald-900 text-xs font-black mb-1.5">
               <Puzzle className="w-3.5 h-3.5" />
               關卡任務達成！
             </div>
             <h3
               id="stage-clear-title"
-              className="text-2xl font-black text-stone-900 mb-1"
+              className="text-xl font-black text-stone-900 mb-1"
             >
-              獲得第 {stage.stageNumber} 塊數位拼圖！
+              {stage.isHidden
+                ? '完成追分車站加分關！'
+                : `獲得第 ${stage.stageNumber} 塊數位拼圖！`}
             </h3>
-            <p className="text-base font-bold text-amber-800 mb-3">
-              「{stage.puzzlePieceName}」
+            <p className="text-sm font-bold text-amber-800 mb-3">
+              「{stage.puzzlePieceName}」・本關 {stageScore} 分
             </p>
             {stage.addressFragment && (
-              <div className="rounded-2xl bg-stone-900 text-amber-300 px-3 py-2.5 mb-3 flex items-center justify-center gap-1.5 text-sm font-black">
+              <div className="rounded-2xl bg-stone-900 text-amber-300 px-3 py-2 mb-3 flex items-center justify-center gap-1.5 text-xs font-black">
                 <MapPin className="w-4 h-4 shrink-0" />
                 <span>解鎖終點 GPS 座標碎片：「{stage.addressFragment}」</span>
               </div>
             )}
-            <p className="text-sm font-black text-stone-700 mb-5">
-              {activeTeam.id} 隊本關得分：{stageScore} 分
-            </p>
+
+            {/* 全員合照上傳與地點紀錄區 */}
+            <div className="rounded-2xl bg-white border-2 border-dashed border-amber-400 p-3.5 mb-4 text-left">
+              <div className="flex items-center gap-1.5 text-xs font-black text-stone-900 mb-1">
+                <Camera className="w-4 h-4 text-amber-700" />
+                <span>上傳全員過關紀念合照（同步紀錄地點）</span>
+              </div>
+              <p className="text-[11px] text-stone-500 mb-2.5">
+                請全組 4 人一起入鏡拍一張紀念照，系統會自動附上目前的 GPS 地點！
+              </p>
+
+              {stageMemory?.photoDataUrl ? (
+                <div className="space-y-2">
+                  <img
+                    src={stageMemory.photoDataUrl}
+                    alt={`${stage.shortTitle} 全員紀念合照`}
+                    className="w-full h-40 object-cover rounded-xl border border-stone-300"
+                  />
+                  <div className="flex items-center justify-between text-[11px] text-emerald-800 font-bold bg-emerald-50 px-2.5 py-1.5 rounded-lg">
+                    <span>✅ 已上傳紀念照</span>
+                    <span>
+                      {typeof stageMemory.lat === 'number' &&
+                      typeof stageMemory.lng === 'number'
+                        ? `📍 ${stageMemory.lat}, ${stageMemory.lng}`
+                        : '🕒 已紀錄時間'}
+                    </span>
+                  </div>
+                  <label className="block text-center text-[11px] font-bold text-amber-800 underline cursor-pointer">
+                    重新拍攝／更換照片
+                    <input
+                      type="file"
+                      accept="image/*"
+                      onChange={handlePhotoUpload}
+                      className="hidden"
+                    />
+                  </label>
+                </div>
+              ) : (
+                <label className="flex flex-col items-center justify-center py-4 px-3 rounded-xl bg-amber-50 border border-amber-300 text-amber-950 font-black text-xs cursor-pointer active:scale-[0.98] transition-transform">
+                  <Camera className="w-6 h-6 text-amber-700 mb-1" />
+                  <span>
+                    {isUploadingPhoto
+                      ? '正在壓縮照片與紀錄地點...'
+                      : '點此拍照或選擇全員合照'}
+                  </span>
+                  <input
+                    type="file"
+                    accept="image/*"
+                    onChange={handlePhotoUpload}
+                    disabled={isUploadingPhoto}
+                    className="hidden"
+                  />
+                </label>
+              )}
+
+              {photoError && (
+                <p className="mt-1.5 text-[11px] font-bold text-rose-600">
+                  {photoError}
+                </p>
+              )}
+            </div>
+
             <button
               type="button"
+              disabled={!stageMemory?.photoDataUrl || isUploadingPhoto}
               onClick={() => {
                 setShowStageClearModal(false);
-                onBack();
+                if (pendingVictory) {
+                  setPendingVictory(false);
+                  onGameVictory();
+                } else {
+                  onBack();
+                }
               }}
-              className="w-full py-4 rounded-2xl bg-stone-900 text-amber-300 font-black text-base shadow-md active:scale-[0.98] transition-transform"
+              className="w-full py-3.5 rounded-2xl bg-stone-900 text-amber-300 font-black text-base shadow-md disabled:opacity-40 active:scale-[0.98] transition-transform"
             >
-              返回拼圖總部
+              {stageMemory?.photoDataUrl
+                ? pendingVictory
+                  ? '完成拍照，前往頒獎台'
+                  : '完成拍照，返回拼圖總部'
+                : '請先上傳全員合照'}
             </button>
+
+            {!stageMemory?.photoDataUrl && (
+              <button
+                type="button"
+                onClick={() => {
+                  setShowStageClearModal(false);
+                  if (pendingVictory) {
+                    setPendingVictory(false);
+                    onGameVictory();
+                  } else {
+                    onBack();
+                  }
+                }}
+                className="mt-2.5 text-[11px] font-bold text-stone-400 underline"
+              >
+                暫時略過拍照（如相機無法使用）
+              </button>
+            )}
           </div>
         </div>
       )}

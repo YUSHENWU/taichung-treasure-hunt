@@ -70,9 +70,41 @@ export interface TeamLocation {
   updatedAt: string;
 }
 
+export interface StageMemory {
+  photoDataUrl?: string;
+  lat?: number;
+  lng?: number;
+  capturedAt: string;
+}
+
 export interface SyncedTeamPayload extends TeamData {
   lastLocation?: TeamLocation;
+  stageMemories?: Record<string, StageMemory>;
   updatedAt: string;
+}
+
+export async function pushStageMemoryToCloud(
+  config: CloudSyncConfig,
+  teamId: TeamId,
+  stageId: string,
+  memory: StageMemory
+): Promise<boolean> {
+  const base = normalizeDbUrl(config.dbUrl);
+  if (!base || !config.roomCode) return false;
+
+  try {
+    const res = await fetch(
+      `${base}/sessions/${encodeURIComponent(config.roomCode)}/teams/${teamId}/stageMemories/${encodeURIComponent(stageId)}.json`,
+      {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(memory),
+      }
+    );
+    return res.ok;
+  } catch {
+    return false;
+  }
 }
 
 export async function pushTeamLocationToCloud(
