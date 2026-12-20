@@ -30,6 +30,7 @@ import {
 } from '../data/stages';
 import { isAnswerCorrect } from '../utils/answerMatcher';
 import { compressImageFile } from '../utils/imageCompress';
+import { BlurredClueImage } from './BlurredClueImage';
 
 interface StageViewProps {
   stage: Stage;
@@ -388,15 +389,12 @@ export const StageView: React.FC<StageViewProps> = ({
 
               {/* 現場線索參考照片（以紅框標示須至現場閱讀的板子位置） */}
               {q.clueImage && (
-                <div className="mb-4 rounded-2xl overflow-hidden border border-stone-300 bg-stone-100">
+                <div className="mb-4 rounded-2xl overflow-hidden border border-stone-300 bg-stone-100 select-none">
                   <div className="relative aspect-[4/3] w-full overflow-hidden bg-stone-200">
-                    <img
+                    <BlurredClueImage
                       src={q.clueImage.src}
                       alt={q.clueImage.caption}
-                      loading="lazy"
-                      className={`w-full h-full object-cover transition-all duration-500 ${
-                        solved ? 'blur-0 scale-100' : 'blur-[3px] scale-105'
-                      }`}
+                      solved={solved}
                     />
                     {!solved && (
                       <div
