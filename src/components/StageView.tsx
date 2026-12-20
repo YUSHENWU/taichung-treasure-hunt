@@ -386,7 +386,7 @@ export const StageView: React.FC<StageViewProps> = ({
                 {q.prompt}
               </h2>
 
-              {/* 現場線索參考照片（關鍵文字區域強力模糊／馬賽克遮罩） */}
+              {/* 現場線索參考照片（以紅框標示須至現場閱讀的板子位置） */}
               {q.clueImage && (
                 <div className="mb-4 rounded-2xl overflow-hidden border border-stone-300 bg-stone-100">
                   <div className="relative aspect-[4/3] w-full overflow-hidden bg-stone-200">
@@ -394,13 +394,11 @@ export const StageView: React.FC<StageViewProps> = ({
                       src={q.clueImage.src}
                       alt={q.clueImage.caption}
                       loading="lazy"
-                      className={`w-full h-full object-cover transition-all duration-500 ${
-                        solved ? 'blur-0 scale-100' : 'blur-[5px] scale-105'
-                      }`}
+                      className="w-full h-full object-cover"
                     />
                     {!solved && (
                       <div
-                        className={`absolute pointer-events-none backdrop-blur-2xl bg-stone-100/80 border-2 border-white/70 rounded-xl flex items-center justify-center shadow-md ${
+                        className={`absolute pointer-events-none border-4 border-rose-600 rounded-xl shadow-[0_0_0_2px_rgba(255,255,255,0.85)] ${
                           q.clueImage.maskArea === 'center'
                             ? 'inset-x-[14%] top-[32%] bottom-[24%]'
                             : q.clueImage.maskArea === 'bottom-right'
@@ -410,8 +408,8 @@ export const StageView: React.FC<StageViewProps> = ({
                                 : 'inset-[10%]'
                         }`}
                       >
-                        <span className="px-3 py-1.5 rounded-lg bg-stone-900/85 text-amber-200 text-[11px] font-black tracking-wide shadow-xs">
-                          現場文字已馬賽克遮罩
+                        <span className="absolute -top-3 left-2 px-2 py-0.5 rounded-md bg-rose-600 text-white text-[10px] font-black tracking-wide shadow-xs">
+                          請至現場閱讀此處
                         </span>
                       </div>
                     )}
