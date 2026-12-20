@@ -394,7 +394,9 @@ export const StageView: React.FC<StageViewProps> = ({
                       src={q.clueImage.src}
                       alt={q.clueImage.caption}
                       loading="lazy"
-                      className="w-full h-full object-cover"
+                      className={`w-full h-full object-cover transition-all duration-500 ${
+                        solved ? 'blur-0 scale-100' : 'blur-[3px] scale-105'
+                      }`}
                     />
                     {!solved && (
                       <div
@@ -407,16 +409,8 @@ export const StageView: React.FC<StageViewProps> = ({
                                 ? 'left-[2%] bottom-[4%] w-[56%] h-[54%]'
                                 : 'inset-[10%]'
                         }`}
-                      >
-                        <span className="absolute -top-3 left-2 px-2 py-0.5 rounded-md bg-rose-600 text-white text-[10px] font-black tracking-wide shadow-xs">
-                          請至現場閱讀此處
-                        </span>
-                      </div>
+                      />
                     )}
-                  </div>
-                  <div className="px-3 py-2 bg-stone-800 text-amber-100 text-[11px] font-medium flex items-center gap-1.5">
-                    <Camera className="w-3.5 h-3.5 text-amber-400 shrink-0" />
-                    <span>{q.clueImage.caption}</span>
                   </div>
                 </div>
               )}
